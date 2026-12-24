@@ -15,6 +15,38 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/telerr"
 )
 
+// ReadDocumentChunk retrieves an aligned range, never the preceding bytes.
+// The caller aligns/caches chunks and refreshes expired message references.
+func (c *GotdClient) ReadDocumentChunk(ctx context.Context, ref domain.DocumentRef, off int64, dst []byte) (int, error) {
+	api, err := c.acquireAPI()
+	if err != nil {
+		return 0, err
+	}
+	loc := &gotdtg.InputDocumentFileLocation{ID: ref.ID, AccessHash: ref.AccessHash, FileReference: ref.FileReference}
+	res, err := api.UploadGetFile(ctx, &gotdtg.UploadGetFileRequest{
+		Location:     loc,
+		Offset:       off,
+		Limit:        len(dst),
+		Precise:      true,
+		CDNSupported: false,
+	})
+	if err != nil {
+		return 0, err
+	}
+	switch f := res.(type) {
+	case *gotdtg.UploadFile:
+		n := copy(dst, f.Bytes)
+		if len(f.Bytes) < len(dst) || off+int64(len(f.Bytes)) >= ref.Size {
+			return n, io.EOF
+		}
+		return n, nil
+	case *gotdtg.UploadFileCDNRedirect:
+		return 0, fmt.Errorf("download document chunk %d: unexpected CDN redirect", ref.ID)
+	default:
+		return 0, fmt.Errorf("download document chunk %d: unexpected response %T", ref.ID, res)
+	}
+}
+
 // DownloadPhotoToFile streams the raw photo bytes (the size named by
 // ref.ThumbSize) directly into dst without decoding, so a photo can be saved to
 // disk at full quality. Mirrors DownloadDocumentToFile.

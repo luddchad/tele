@@ -78,7 +78,7 @@ func (p *screenPlay) run(cmd tea.Cmd) {
 		}
 		p.update(msg)
 		return
-	case videoFrameWrittenMsg, kittyTransmittedMsg, gifFrameFailedMsg:
+	case videoFrameMsg, videoFrameWrittenMsg, kittyTransmittedMsg, gifFrameFailedMsg:
 		p.update(msg)
 		return
 	}
@@ -262,6 +262,8 @@ func (s *stillFrames) Next() (image.Image, bool) {
 	s.made = append(s.made, f)
 	return f, true
 }
+
+func (s *stillFrames) Err() error { return nil }
 
 // index is where frame stands in the stream; -1 for none.
 func (s *stillFrames) index(frame image.Image) int {
