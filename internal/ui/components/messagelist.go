@@ -36,8 +36,9 @@ type MessageList struct {
 	// selRect is the rectangle of the selected bubble from the most recent
 	// View(), in coordinates local to View()'s output. selRectOK is false when
 	// no message is selected or no render has happened yet.
-	selRect   Rect
-	selRectOK bool
+	selRect    Rect
+	selRectOK  bool
+	buttonHits []ButtonHit
 
 	// outbox is the chat's queued sends, drawn after the window. They are not
 	// messages: they have no ID, and they carry a state and a reason instead

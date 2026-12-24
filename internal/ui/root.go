@@ -573,6 +573,9 @@ func (m RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.updateInner(msg)
 	rm := next.(RootModel)
 	rm.syncVisual()
+	if rm.chat != nil && rm.statusBar != nil {
+		rm.statusBar.SetHasButtons(len(rm.chat.SelectedMessageButtonTargets()) > 0)
+	}
 	// Reconcile Kitty placements after every event: the visible set may have
 	// changed (scroll, chat switch, new message, image load, resize), and only
 	// on-screen images should hold a placement (issue: burst transmit corrupts

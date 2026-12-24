@@ -124,7 +124,7 @@ func (m RootModel) handleMouseClick(mo tea.Mouse) (tea.Model, tea.Cmd) {
 	if msg, ok := m.toasts.HitTest(mo.X, mo.Y); ok {
 		return m, func() tea.Msg { return msg }
 	}
-	r, _, localY := m.hitTest(mo.X, mo.Y)
+	r, localX, localY := m.hitTest(mo.X, mo.Y)
 
 	// Any click outside the composer blurs it.
 	var blurCmd tea.Cmd
@@ -161,7 +161,12 @@ func (m RootModel) handleMouseClick(mo tea.Mouse) (tea.Model, tea.Cmd) {
 
 	case regionMessages:
 		res, fcmd := m.focusPane(FocusChat)
-		return res, tea.Batch(blurCmd, fcmd)
+		m = res.(RootModel)
+		if target, ok := m.chat.BotButtonAt(localX, localY); ok {
+			res, ocmd := m.openTarget(target)
+			return res, tea.Batch(blurCmd, fcmd, ocmd)
+		}
+		return m, tea.Batch(blurCmd, fcmd)
 
 	case regionComposer:
 		res, fcmd := m.focusPane(FocusChat)

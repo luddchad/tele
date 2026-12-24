@@ -94,6 +94,7 @@ func (m RootModel) handleOpen() (tea.Model, tea.Cmd) {
 		return m.openTarget(targets[0])
 	default:
 		m.openPicker = components.NewOpenPicker(targets, m.chat.PhotoContentCols())
+		m.openPicker.SetMaxHeight(max(m.chat.MessageListHeight()-2, 5))
 		return m, nil
 	}
 }

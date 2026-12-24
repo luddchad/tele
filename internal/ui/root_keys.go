@@ -541,6 +541,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			default:
 				if len(btns) > 1 {
 					m.openPicker = components.NewOpenPicker(btns, m.chat.PhotoContentCols())
+					m.openPicker.SetMaxHeight(max(m.chat.MessageListHeight()-2, 5))
 					return m, nil
 				}
 			}

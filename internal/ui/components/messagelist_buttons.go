@@ -51,12 +51,46 @@ func measureBotButtonsWidth(rows []domain.BotButtonRow, maxW int) int {
 	return best
 }
 
-// renderBotButtonLines lays out bot keyboard rows as styled inline button chips.
-// Each row packs chips side-by-side separated by one canvas cell, wrapping to a
-// new line if adding the next chip exceeds maxW.
-func renderBotButtonLines(rows []domain.BotButtonRow, maxW int) []string {
+// ButtonHit records the screen rectangle (local to MessageList.View) of one
+// rendered actionable bot button chip.
+type ButtonHit struct {
+	Rect   Rect
+	Target OpenTarget
+}
+
+type botButtonSpan struct {
+	lineIdx int
+	left    int
+	width   int
+	btn     domain.BotButton
+}
+
+func botButtonTarget(msgID int, btn domain.BotButton) (OpenTarget, bool) {
+	switch btn.Kind {
+	case domain.BotButtonCallback, domain.BotButtonURL, domain.BotButtonCopy, domain.BotButtonReply:
+		btnCopy := btn
+		if len(btn.Data) > 0 {
+			btnCopy.Data = append([]byte(nil), btn.Data...)
+		}
+		return OpenTarget{
+			Kind:   OpenTargetBotButton,
+			Label:  botButtonLabel(btnCopy),
+			URL:    btnCopy.URL,
+			Button: &btnCopy,
+			MsgID:  msgID,
+		}, true
+	default:
+		return OpenTarget{}, false
+	}
+}
+
+// layoutBotButtonLines lays out bot keyboard rows as styled inline button chips
+// and records each chip's local (lineIdx, left, width) span. Each row packs
+// chips side-by-side separated by one canvas cell, wrapping to a new line if
+// adding the next chip exceeds maxW.
+func layoutBotButtonLines(rows []domain.BotButtonRow, maxW int) ([]string, []botButtonSpan) {
 	if len(rows) == 0 {
-		return nil
+		return nil, nil
 	}
 	if maxW < 1 {
 		maxW = 1
@@ -67,6 +101,7 @@ func renderBotButtonLines(rows []domain.BotButtonRow, maxW int) []string {
 		Inline(true)
 
 	var out []string
+	var spans []botButtonSpan
 	for _, row := range rows {
 		if len(row.Buttons) == 0 {
 			continue
@@ -78,16 +113,19 @@ func renderBotButtonLines(rows []domain.BotButtonRow, maxW int) []string {
 			chipW := lipgloss.Width(chipText)
 			rendered := btnStyle.Render(chipText)
 			if curW == 0 {
+				spans = append(spans, botButtonSpan{lineIdx: len(out), left: 0, width: chipW, btn: btn})
 				cur = rendered
 				curW = chipW
 				continue
 			}
 			if curW+1+chipW <= maxW {
+				spans = append(spans, botButtonSpan{lineIdx: len(out), left: curW + 1, width: chipW, btn: btn})
 				cur += theme.Pad(1) + rendered
 				curW += 1 + chipW
 				continue
 			}
 			out = append(out, cur)
+			spans = append(spans, botButtonSpan{lineIdx: len(out), left: 0, width: chipW, btn: btn})
 			cur = rendered
 			curW = chipW
 		}
@@ -95,7 +133,13 @@ func renderBotButtonLines(rows []domain.BotButtonRow, maxW int) []string {
 			out = append(out, cur)
 		}
 	}
-	return out
+	return out, spans
+}
+
+// renderBotButtonLines lays out bot keyboard rows as styled inline button chips.
+func renderBotButtonLines(rows []domain.BotButtonRow, maxW int) []string {
+	lines, _ := layoutBotButtonLines(rows, maxW)
+	return lines
 }
 
 // renderButtonDivider renders a subtle horizontal rule between message content

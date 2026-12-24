@@ -24,6 +24,7 @@ type OpenPicker struct {
 	targets  []OpenTarget
 	list     *ListView
 	maxLabel int // max label width in cells before truncation
+	maxRows  int // max visible rows (0 = unlimited)
 }
 
 // NewOpenPicker builds a picker for targets. maxWidth bounds the overlay width;
@@ -42,6 +43,16 @@ func NewOpenPicker(targets []OpenTarget, maxWidth int) *OpenPicker {
 }
 
 func (p *OpenPicker) Cursor() int { return p.list.Cursor() }
+
+// SetMaxHeight caps the total rendered height of the picker box (including its
+// top and bottom borders). Zero disables scrolling.
+func (p *OpenPicker) SetMaxHeight(h int) {
+	if h <= 0 {
+		p.maxRows = 0
+		return
+	}
+	p.maxRows = max(h-2, 1)
+}
 
 func (p *OpenPicker) Update(msg tea.Msg) (*OpenPicker, tea.Cmd) {
 	kp, ok := msg.(tea.KeyPressMsg)
@@ -85,16 +96,6 @@ func (p *OpenPicker) View() string {
 	// stays plain so its highlight background keeps full contrast.
 	base := theme.NewStyle().Background(OverlayMenuBg()).Foreground(theme.T().TextOnSurface)
 	accent := theme.NewStyle().Background(OverlayMenuBg()).Foreground(theme.T().AccentOnSurface)
-	rows := make([]string, len(p.targets))
-	for i, t := range p.targets {
-		label := truncateTail(t.Label, p.maxLabel)
-		if i == p.list.Cursor() {
-			rows[i] = fmt.Sprintf("%d %s", i+1, label)
-		} else {
-			rows[i] = accent.Render(fmt.Sprintf("%d", i+1)) + base.Render(" "+label)
-		}
-	}
-
 	hint := OverlayHint([][2]string{
 		{"j/k", DescribeShort(keys.ContextContextMenu, keys.ActionDown)},
 		{"enter", DescribeShort(keys.ContextContextMenu, keys.ActionOpenInViewer)},
@@ -102,8 +103,9 @@ func (p *OpenPicker) View() string {
 	}, OverlayMenuBg())
 
 	innerW := 0
-	for _, r := range rows {
-		if w := lipgloss.Width(r); w > innerW {
+	for i, t := range p.targets {
+		plain := fmt.Sprintf("%d %s", i+1, truncateTail(t.Label, p.maxLabel))
+		if w := lipgloss.Width(plain); w > innerW {
 			innerW = w
 		}
 	}
@@ -112,13 +114,19 @@ func (p *OpenPicker) View() string {
 		innerW = hintW + 2
 	}
 
-	for i := range rows {
-		if i == p.list.Cursor() {
-			rows[i] = theme.S().MenuSelected.Width(innerW).Render(rows[i])
-		} else {
-			rows[i] = theme.S().MenuBg.Width(innerW).Render(rows[i])
-		}
+	visRows := len(p.targets)
+	if p.maxRows > 0 && p.maxRows < visRows {
+		visRows = p.maxRows
 	}
+	rows := p.list.Render(visRows, func(i int, selected bool) string {
+		label := truncateTail(p.targets[i].Label, p.maxLabel)
+		if selected {
+			return theme.S().MenuSelected.Width(innerW).Render(fmt.Sprintf("%d %s", i+1, label))
+		}
+		text := accent.Render(fmt.Sprintf("%d", i+1)) + base.Render(" "+label)
+		return theme.S().MenuBg.Width(innerW).Render(text)
+	})
+	sb := p.list.Scrollbar(visRows, 0)
 
 	title := "Open"
 	if len(p.targets) > 0 {
@@ -135,7 +143,7 @@ func (p *OpenPicker) View() string {
 	}
 	outerW := innerW + 2
 	outerH := len(rows) + 2
-	box := RenderBox(strings.Join(rows, "\n"), title, "", hint, "", lipgloss.RoundedBorder(), nil, outerW, outerH)
+	box := RenderBox(strings.Join(rows, "\n"), title, "", hint, "", lipgloss.RoundedBorder(), nil, outerW, outerH, sb)
 	lines := strings.Split(box, "\n")
 	for i, l := range lines {
 		lines[i] = theme.S().MenuBg.Render(l)

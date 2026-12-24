@@ -259,6 +259,19 @@ func mainItems(isOut bool, hasSender bool, isReply bool, mediaKind domain.MediaK
 // (Open photo/video/link); several collapse to a plain "Open" that leads to the
 // picker.
 func openItemLabel(targets []OpenTarget) string {
+	if len(targets) > 1 {
+		allButtons := true
+		for _, t := range targets {
+			if t.Kind != OpenTargetBotButton {
+				allButtons = false
+				break
+			}
+		}
+		if allButtons {
+			return "Buttons"
+		}
+		return "Open"
+	}
 	if len(targets) != 1 {
 		return "Open"
 	}

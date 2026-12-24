@@ -48,23 +48,52 @@ func (ml *MessageList) renderMessage(msg domain.Message, selected bool) []string
 // the bottom border. The override is how a queued send shows where it has got
 // to: it has no message id yet, so the ✓/✓✓ path has nothing to say (#193).
 func (ml *MessageList) renderBubble(msg domain.Message, selected bool, statusOverride string) []string {
+	lines, _ := ml.renderBubbleWithHits(msg, selected, statusOverride)
+	return lines
+}
+
+func (ml *MessageList) renderBubbleWithHits(msg domain.Message, selected bool, statusOverride string) ([]string, []ButtonHit) {
 	if ml.viewWidth <= 0 {
-		return []string{""}
+		return []string{""}, nil
 	}
 	if ml.isBareMedia(msg) {
-		return ml.renderBareMedia(msg, selected)
+		return ml.renderBareMedia(msg, selected), nil
 	}
 
 	m := ml.measureBubbleWithStatus(msg, statusOverride)
 	top, bottom := ml.bubbleBorders(msg, m)
-	sideLines := ml.bubbleContentLines(msg, m)
+	sideLines, spans, btnStart := ml.bubbleContentLinesWithButtons(msg, m)
 
 	allLines := make([]string, 0, len(sideLines)+2)
 	allLines = append(allLines, top)
 	allLines = append(allLines, sideLines...)
 	allLines = append(allLines, bottom)
 
-	return ml.alignBubbleLines(allLines, msg.IsOut, selected)
+	var hits []ButtonHit
+	if len(spans) > 0 {
+		bubbleLeft := 0
+		if msg.IsOut {
+			bubbleW := lipgloss.Width(allLines[0])
+			bubbleLeft = max(ml.viewWidth-bubbleW, 0)
+		}
+		for _, sp := range spans {
+			target, ok := botButtonTarget(msg.ID, sp.btn)
+			if !ok {
+				continue
+			}
+			hits = append(hits, ButtonHit{
+				Rect: Rect{
+					Top:    1 + btnStart + sp.lineIdx,
+					Left:   bubbleLeft + 2 + sp.left,
+					Width:  sp.width,
+					Height: 1,
+				},
+				Target: target,
+			})
+		}
+	}
+
+	return ml.alignBubbleLines(allLines, msg.IsOut, selected), hits
 }
 
 // measureBubble computes the finalized bubble geometry and border-row content
@@ -312,6 +341,11 @@ func (ml *MessageList) bubbleBorders(msg domain.Message, m bubbleMetrics) (top, 
 // header (if any), the reply quote block (if a reply), media art or its
 // placeholder (if any), then the wrapped message text.
 func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) []string {
+	lines, _, _ := ml.bubbleContentLinesWithButtons(msg, m)
+	return lines
+}
+
+func (ml *MessageList) bubbleContentLinesWithButtons(msg domain.Message, m bubbleMetrics) ([]string, []botButtonSpan, int) {
 	actualW, innerW, b, bs := m.actualW, m.innerW, m.b, m.bs
 	rich := richContent(msg)
 	blankRow := func() string { return bs.Render(b.Left) + theme.Pad(innerW) + bs.Render(b.Right) }
@@ -437,17 +471,22 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 		}
 	}
 
+	var spans []botButtonSpan
+	btnStart := 0
 	if len(msg.Buttons) > 0 {
 		if len(sideLines) > 0 {
 			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+renderButtonDivider(actualW)+theme.Pad(1)+bs.Render(b.Right))
 		}
-		for _, line := range renderBotButtonLines(msg.Buttons, actualW) {
+		btnStart = len(sideLines)
+		var btnLines []string
+		btnLines, spans = layoutBotButtonLines(msg.Buttons, actualW)
+		for _, line := range btnLines {
 			line += theme.PadTo(lipgloss.Width(line), actualW)
 			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+line+theme.Pad(1)+bs.Render(b.Right))
 		}
 	}
 
-	return sideLines
+	return sideLines, spans, btnStart
 }
 
 // leadingIndicator builds the left margin an outgoing message is pushed across
@@ -663,23 +702,28 @@ func (ml *MessageList) renderUnreadSeparator() []string {
 }
 
 func (ml *MessageList) renderItem(i int, selected bool) []string {
+	lines, _ := ml.renderItemWithHits(i, selected)
+	return lines
+}
+
+func (ml *MessageList) renderItemWithHits(i int, selected bool) ([]string, []ButtonHit) {
 	item := ml.items[i]
 	if item.kind == itemDateSeparator {
-		return ml.renderSeparator(item.label)
+		return ml.renderSeparator(item.label), nil
 	}
 	if item.kind == itemUnreadSeparator {
-		return ml.renderUnreadSeparator()
+		return ml.renderUnreadSeparator(), nil
 	}
 	if item.kind == itemOutbox {
-		return ml.renderBubble(item.msg, selected, outboxStatusGlyph(item.entry))
+		return ml.renderBubble(item.msg, selected, outboxStatusGlyph(item.entry)), nil
 	}
 	if len(item.parts) > 1 {
-		return ml.renderGroupBubble(item.parts, selected)
+		return ml.renderGroupBubble(item.parts, selected), nil
 	}
 	if isServiceLine(item.msg) {
-		return ml.renderServiceLine(item.msg, selected)
+		return ml.renderServiceLine(item.msg, selected), nil
 	}
-	return ml.renderMessage(asCallBubble(item.msg), selected)
+	return ml.renderBubbleWithHits(asCallBubble(item.msg), selected, "")
 }
 
 // renderGroupBubble draws a collapsed album: a mosaic grid when the album grids,
@@ -845,8 +889,21 @@ func (ml *MessageList) captionLines(text string, entities []domain.MessageEntity
 	return out
 }
 
+// BotButtonAt returns the actionable bot button target drawn at coordinates
+// (x, y) local to the last View() output, or false if none occupies that cell.
+func (ml *MessageList) BotButtonAt(x, y int) (OpenTarget, bool) {
+	for _, h := range ml.buttonHits {
+		if x >= h.Rect.Left && x < h.Rect.Left+h.Rect.Width &&
+			y >= h.Rect.Top && y < h.Rect.Top+h.Rect.Height {
+			return h.Target, true
+		}
+	}
+	return OpenTarget{}, false
+}
+
 func (ml *MessageList) View() string {
 	ml.selRectOK = false
+	ml.buttonHits = nil
 	if ml.viewWidth <= 0 || ml.viewHeight <= 0 {
 		return ""
 	}
@@ -875,6 +932,7 @@ func (ml *MessageList) View() string {
 	defer func() { ml.selectedWhileDrawing = nil }()
 
 	var allLines []string
+	var rawHits []ButtonHit
 	reachedEnd := true
 	selTopRaw, selHeight, selLeft, selWidth := 0, 0, 0, 0
 	for i := ml.viewStart; i < len(ml.items); i++ {
@@ -885,7 +943,7 @@ func (ml *MessageList) View() string {
 		case itemOutbox:
 			selected = selectedRef != "" && ml.items[i].entry.Ref == selectedRef
 		}
-		itemLines := ml.renderItem(i, selected || ml.bareMediaSelected(i))
+		itemLines, itemHits := ml.renderItemWithHits(i, selected || ml.bareMediaSelected(i))
 
 		// Measure alignment from the top border line (index 0); it never carries
 		// the selection indicator, and every line of a bubble shares the same
@@ -895,12 +953,24 @@ func (ml *MessageList) View() string {
 			selFirstFull = itemLines[0]
 		}
 
+		skip := 0
 		if i == ml.viewStart && ml.lineOffset > 0 {
+			skip = ml.lineOffset
 			if ml.lineOffset < len(itemLines) {
 				itemLines = itemLines[ml.lineOffset:]
 			} else {
 				itemLines = nil
 			}
+		}
+
+		itemTop := len(allLines)
+		for _, h := range itemHits {
+			h.Rect.Top -= skip
+			if h.Rect.Top < 0 {
+				continue
+			}
+			h.Rect.Top += itemTop
+			rawHits = append(rawHits, h)
 		}
 
 		if selected {
@@ -963,6 +1033,12 @@ func (ml *MessageList) View() string {
 
 	if ml.selRectOK {
 		ml.selRect = Rect{Top: selTopRaw + delta, Left: selLeft, Height: selHeight, Width: selWidth}
+	}
+	for _, h := range rawHits {
+		h.Rect.Top += delta
+		if h.Rect.Top >= 0 && h.Rect.Top < ml.viewHeight {
+			ml.buttonHits = append(ml.buttonHits, h)
+		}
 	}
 
 	return strings.Join(allLines, "\n")

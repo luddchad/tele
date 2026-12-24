@@ -359,6 +359,12 @@ func (m *ChatModel) SelectedMessageOpenTargets() []components.OpenTarget {
 func (m *ChatModel) SelectedMessageButtonTargets() []components.OpenTarget {
 	return m.msgList.SelectedMessageButtonTargets()
 }
+
+// BotButtonAt returns the actionable bot button target drawn at coordinates
+// (x, y) local to the message list viewport.
+func (m *ChatModel) BotButtonAt(x, y int) (components.OpenTarget, bool) {
+	return m.msgList.BotButtonAt(x, y)
+}
 func (m *ChatModel) SelectedGroupMedia() []components.GroupMediaRef {
 	return m.msgList.SelectedGroupMedia()
 }

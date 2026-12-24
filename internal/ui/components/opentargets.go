@@ -42,21 +42,9 @@ func MessageButtonTargets(msg domain.Message) []OpenTarget {
 	}
 	var out []OpenTarget
 	for _, row := range msg.Buttons {
-		for i := range row.Buttons {
-			btn := row.Buttons[i]
-			switch btn.Kind {
-			case domain.BotButtonCallback, domain.BotButtonURL, domain.BotButtonCopy, domain.BotButtonReply:
-				btnCopy := btn
-				if len(btn.Data) > 0 {
-					btnCopy.Data = append([]byte(nil), btn.Data...)
-				}
-				out = append(out, OpenTarget{
-					Kind:   OpenTargetBotButton,
-					Label:  botButtonLabel(btnCopy),
-					URL:    btnCopy.URL,
-					Button: &btnCopy,
-					MsgID:  msg.ID,
-				})
+		for _, btn := range row.Buttons {
+			if target, ok := botButtonTarget(msg.ID, btn); ok {
+				out = append(out, target)
 			}
 		}
 	}

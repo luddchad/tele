@@ -38,6 +38,7 @@ type StatusBar struct {
 	// and lasts until it is back, as throttle does.
 	hostAway      string
 	visualHasGaps bool
+	hasButtons    bool
 }
 
 func NewStatusBar(width int) *StatusBar {
@@ -57,6 +58,7 @@ func (sb *StatusBar) SetPickerOpen(v bool)     { sb.pickerOpen = v }
 func (sb *StatusBar) SetVersion(v string)      { sb.version = v }
 
 func (sb *StatusBar) SetVisualHasGaps(v bool) { sb.visualHasGaps = v }
+func (sb *StatusBar) SetHasButtons(v bool)    { sb.hasButtons = v }
 
 // SetThrottle shows s after the host's absence until it is set to "".
 func (sb *StatusBar) SetThrottle(s string) { sb.throttle = s }
@@ -272,17 +274,22 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiSingle, ctx: keys.ContextComposer, action: keys.ActionNormal},
 		}
 	case sb.activePane == "chat":
-		return []footerItem{
+		items := []footerItem{
 			{kind: fiNav, ctx: keys.ContextChat, down: keys.ActionDown, up: keys.ActionUp},
 			{kind: fiNav, ctx: keys.ContextChat, down: keys.ActionCursorDown, up: keys.ActionCursorUp},
 			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionInsert},
 			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionAttach},
-			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionOpenInViewer},
-			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyMessage},
-			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
-			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
-			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
+		if sb.hasButtons {
+			items = append(items, footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionConfirm, labelOverride: "buttons"})
+		}
+		return append(items,
+			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionOpenInViewer},
+			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyMessage},
+			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
+			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
+			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
+		)
 	case sb.activePane == "chatlist":
 		return []footerItem{
 			{kind: fiNav, ctx: keys.ContextChatList, down: keys.ActionDown, up: keys.ActionUp},
