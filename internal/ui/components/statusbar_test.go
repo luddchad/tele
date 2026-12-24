@@ -313,3 +313,14 @@ func TestStatusBar_NoVersionSetRendersNothing(t *testing.T) {
 
 	assert.Equal(t, "NORMAL", strings.TrimSpace(strip(sb.View())))
 }
+
+func TestStatusBar_ShowsHelpHint(t *testing.T) {
+	km := keys.DefaultKeyMap()
+	for _, pane := range []string{"chat", "chatlist", "folders"} {
+		sb := components.NewStatusBar(200)
+		sb.SetKeyMap(km)
+		sb.SetActivePane(pane)
+		sb.SetMode(keys.ModeNormal)
+		assert.Contains(t, strip(sb.View()), "help", "pane %s should show help hint", pane)
+	}
+}

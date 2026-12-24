@@ -161,6 +161,9 @@ func (sb *StatusBar) View() string {
 			return left + theme.S().Bar.Render(strings.Repeat(" ", gap)) + theme.S().Bar.Render(ver)
 		}
 	}
+	if sb.width > 0 {
+		return theme.S().Bar.Width(sb.width).MaxWidth(sb.width).MaxHeight(1).Render(left)
+	}
 	return theme.S().Bar.Width(sb.width).Render(left)
 }
 
@@ -255,6 +258,7 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiNav, ctx: keys.ContextFolders, down: keys.ActionDown, up: keys.ActionUp},
 			{kind: fiSingle, ctx: keys.ContextFolders, action: keys.ActionConfirm},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionShowHelp},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
 	case sb.activePane == "chat" && sb.mode == keys.ModeVisual:
@@ -288,6 +292,7 @@ func (sb *StatusBar) profile() []footerItem {
 			footerItem{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyMessage},
 			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
 			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
+			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionShowHelp},
 			footerItem{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		)
 	case sb.activePane == "chatlist":
@@ -297,6 +302,7 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionChatSearch},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionShowHelp},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
 	}

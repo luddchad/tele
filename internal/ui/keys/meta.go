@@ -79,8 +79,8 @@ var defaultLabels = map[Action]Label{
 	ActionDeleteRevoke:     {Short: "for everyone", Long: "delete for everyone"},
 	ActionDeleteMe:         {Short: "for me", Long: "delete for me"},
 	ActionJumpToOriginal:   {Short: "jump", Long: "jump to original"},
-	ActionOpenInViewer:     {Short: "open"},
-	ActionOpenExternal:     {Short: "open ext", Long: "open externally"},
+	ActionOpenInViewer:     {Short: "open", Long: "open photo, video, link, or bot buttons"},
+	ActionOpenExternal:     {Short: "open ext", Long: "open externally (Quick Look on macOS)"},
 	ActionPlayVoice:        {Short: "play"},
 	ActionDownloadFile:     {Short: "download"},
 	ActionCopyMessage:      {Short: "copy"},
@@ -90,7 +90,7 @@ var defaultLabels = map[Action]Label{
 	ActionAttach:           {Short: "upload"},
 	ActionToggleSendAs:     {Short: "photo/file"},
 	ActionCancelUpload:     {Short: "drop file"},
-	ActionPasteImage:       {Short: "paste image", Long: "paste image from clipboard as photo"},
+	ActionPasteImage:       {Short: "paste image", Long: "paste image or files from clipboard"},
 	// Chat-menu actions.
 	ActionMarkRead:    {Short: "read", Long: "mark read"},
 	ActionMarkUnread:  {Short: "unread", Long: "mark unread"},
@@ -118,7 +118,7 @@ var contextLabels = map[Context]map[Action]Label{
 	},
 	ContextChat: {
 		ActionDown:    {Short: "scroll"},
-		ActionConfirm: {Short: "open"},
+		ActionConfirm: {Short: "open", Long: "press bot button / retry failed send"},
 	},
 	ContextComposer: {
 		ActionConfirm: {Short: "send"},

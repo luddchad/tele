@@ -40,7 +40,29 @@ func TestHelpModal_ListsPasteImage(t *testing.T) {
 		h, _ = h.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
 	}
 	assert.Contains(t, seen, "ctrl+v")
-	assert.Contains(t, seen, "paste image from clipboard as photo")
+	assert.Contains(t, seen, "paste image or files from clipboard")
+}
+
+func TestHelpModal_ListsAllCustomKeybindsAndOverlays(t *testing.T) {
+	h := components.NewHelpModal(keys.DefaultKeyMap(), 100, 40)
+	var all string
+	for _, l := range h.LinesForTest() {
+		all += plain(l) + "\n"
+	}
+	for _, want := range []string{
+		"toggle folders & chats sidebar",
+		"ctrl+f",
+		"pick visible chats",
+		"browse and send a sticker",
+		"Chat filter (ctrl+f)",
+		"Sticker picker (v)",
+		"Bot buttons & open picker",
+		"Media viewer (photo / video)",
+		"Profile",
+		"Quick Look",
+	} {
+		assert.Contains(t, all, want, "help modal missing %q", want)
+	}
 }
 
 func TestHelpModal_FitsIn80x24(t *testing.T) {

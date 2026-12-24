@@ -41,6 +41,7 @@ var helpSectionSpecs = []helpSectionSpec{
 	{"Message menu", []keys.Context{keys.ContextContextMenu, keys.ContextDeleteSubMenu}},
 	{"Chat menu", []keys.Context{keys.ContextChatMenu, keys.ContextFolderSubMenu}},
 	{"File picker", []keys.Context{keys.ContextFilePicker}},
+	{"Profile", []keys.Context{keys.ContextProfile}},
 }
 
 // actionDisplayOrder is the canonical top-to-bottom order of actions within a
@@ -55,14 +56,16 @@ var actionDisplayOrder = []keys.Action{
 	keys.ActionInsert, keys.ActionNormal, keys.ActionConfirm,
 	keys.ActionChatSearch, keys.ActionSearch, keys.ActionMessageSearch, keys.ActionMessageSearchAll,
 	keys.ActionToggleScope, keys.ActionOpenContextMenu,
-	keys.ActionReply, keys.ActionReact, keys.ActionEdit, keys.ActionForward,
+	keys.ActionReply, keys.ActionReact, keys.ActionOpenStickerPicker, keys.ActionEdit, keys.ActionForward,
 	keys.ActionCopyMessage, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
 	keys.ActionOpenInViewer, keys.ActionOpenExternal,
 	keys.ActionPlayVoice, keys.ActionDownloadFile, keys.ActionJumpToOriginal,
+	keys.ActionShowProfile,
 	keys.ActionMarkRead, keys.ActionMarkUnread, keys.ActionMute, keys.ActionUnmute,
 	keys.ActionArchive, keys.ActionUnarchive, keys.ActionAddToFolder, keys.ActionAttach,
 	keys.ActionPasteImage, keys.ActionToggleSendAs, keys.ActionCancelUpload,
 	keys.ActionDelete, keys.ActionDeleteRevoke, keys.ActionDeleteMe,
+	keys.ActionShowSettings, keys.ActionLogOut,
 	keys.ActionDismissToast, keys.ActionShowHelp, keys.ActionCancel, keys.ActionQuit,
 }
 
@@ -159,7 +162,56 @@ func helpSections(km keys.KeyMap) []helpSection {
 			out = append(out, helpSection{Title: spec.title, Rows: rows})
 		}
 	}
+	if len(km[keys.ContextChat]) > 0 {
+		out = append(out, extraHelpSections()...)
+	}
 	return out
+}
+
+func extraHelpSections() []helpSection {
+	return []helpSection{
+		{
+			Title: "Chat filter (ctrl+f)",
+			Rows: []helpRow{
+				{Key: "type", Desc: "filter chats by name"},
+				{Key: "tab", Desc: "accept autocomplete or toggle"},
+				{Key: "space", Desc: "toggle chat selection"},
+				{Key: "enter", Desc: "apply filter"},
+				{Key: "ctrl+r", Desc: "show all chats"},
+				{Key: "ctrl+u", Desc: "clear search query"},
+				{Key: "esc", Desc: "close"},
+			},
+		},
+		{
+			Title: "Sticker picker (v)",
+			Rows: []helpRow{
+				{Key: "tab", Desc: "switch between packs and stickers"},
+				{Key: "j/k", Desc: "move in list or grid row"},
+				{Key: "h/l", Desc: "previous / next sticker"},
+				{Key: "enter", Desc: "open pack / send sticker"},
+				{Key: "esc", Desc: "close"},
+			},
+		},
+		{
+			Title: "Bot buttons & open picker",
+			Rows: []helpRow{
+				{Key: "click", Desc: "press any [ Button ] chip directly"},
+				{Key: "j/k", Desc: "move in picker"},
+				{Key: "1-9", Desc: "quick-pick item"},
+				{Key: "enter", Desc: "press / open"},
+				{Key: "esc", Desc: "close"},
+			},
+		},
+		{
+			Title: "Media viewer (photo / video)",
+			Rows: []helpRow{
+				{Key: "space", Desc: "play / pause video"},
+				{Key: "h/l", Desc: "previous / next album item"},
+				{Key: "o", Desc: "open externally (Quick Look on macOS)"},
+				{Key: "esc", Desc: "close"},
+			},
+		},
+	}
 }
 
 const (
