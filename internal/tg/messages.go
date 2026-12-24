@@ -823,3 +823,32 @@ func (c *GotdClient) SetTyping(ctx context.Context, peer domain.Peer, topicID in
 	}
 	return err
 }
+
+func (c *GotdClient) ClickBotButton(ctx context.Context, peer domain.Peer, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	api, err := c.acquireAPI()
+	if err != nil {
+		return domain.BotCallbackAnswer{}, err
+	}
+	req := &tg.MessagesGetBotCallbackAnswerRequest{
+		Peer:  peerToInput(peer),
+		MsgID: msgID,
+	}
+	if len(data) > 0 {
+		req.SetData(data)
+	}
+	var out domain.BotCallbackAnswer
+	err = WithRetry(ctx, func() error {
+		ans, err := api.MessagesGetBotCallbackAnswer(ctx, req)
+		if err != nil {
+			c.log.Error("MessagesGetBotCallbackAnswer failed", zap.Error(err))
+			return err
+		}
+		out = domain.BotCallbackAnswer{
+			Message: ans.Message,
+			Alert:   ans.Alert,
+			URL:     ans.URL,
+		}
+		return nil
+	})
+	return out, err
+}

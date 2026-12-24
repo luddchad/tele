@@ -32,6 +32,7 @@ var surface = map[string]any{
 	"EditMessage":      core.Surface.EditMessage,
 	"DeleteMessages":   core.Surface.DeleteMessages,
 	"SendReaction":     core.Surface.SendReaction,
+	"ClickBotButton":   core.Surface.ClickBotButton,
 	"Forward":          core.Surface.Forward,
 	"SetTyping":        core.Surface.SetTyping,
 	"SaveDraft":        core.Surface.SaveDraft,
@@ -77,7 +78,7 @@ var (
 		"LogOut", "EndAccount", "AnswerLogin", "SwitchLogin",
 		"SetMuted", "SetArchived", "SetUnreadMark", "AddToFolder",
 		"MarkRead", "SetFocus", "ReadReactions", "ReadMentions",
-		"EditMessage", "DeleteMessages", "SendReaction", "Forward", "SetTyping", "SaveDraft",
+		"EditMessage", "DeleteMessages", "SendReaction", "ClickBotButton", "Forward", "SetTyping", "SaveDraft",
 		"Send", "SendMedia", "RetryOutbox", "DiscardOutbox",
 	)
 )

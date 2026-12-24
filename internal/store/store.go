@@ -91,6 +91,8 @@ type Store interface {
 	// nil for a message whose new version has no blocks, so an edit can clear
 	// the old structure as well as replace it.
 	UpdateMessageRich(chatID int64, msgID int, rich *domain.RichMessage)
+	// UpdateMessageButtons replaces a message's bot keyboard rows. A nil clears them.
+	UpdateMessageButtons(chatID int64, msgID int, buttons []domain.BotButtonRow)
 	// MarkMessageEdited records when a message was last edited and whether
 	// Telegram asked for the "edited" label to be hidden. It is separate from
 	// the text write because a hidden edit changes the text without earning the

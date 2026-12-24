@@ -15,6 +15,7 @@ const (
 	OpenTargetPhoto OpenTargetKind = iota
 	OpenTargetVideo
 	OpenTargetLink
+	OpenTargetBotButton
 )
 
 // OpenTarget is one openable item of a message. For links, URL is the normalized
@@ -28,11 +29,44 @@ type OpenTarget struct {
 	// index badges and the modal paging order. 0 for a single-message media target
 	// or a link.
 	PartIndex int
+	// Button and MsgID are set for OpenTargetBotButton.
+	Button *domain.BotButton
+	MsgID  int
+}
+
+// MessageButtonTargets returns actionable bot keyboard buttons for msg in
+// row-major order.
+func MessageButtonTargets(msg domain.Message) []OpenTarget {
+	if len(msg.Buttons) == 0 {
+		return nil
+	}
+	var out []OpenTarget
+	for _, row := range msg.Buttons {
+		for i := range row.Buttons {
+			btn := row.Buttons[i]
+			switch btn.Kind {
+			case domain.BotButtonCallback, domain.BotButtonURL, domain.BotButtonCopy, domain.BotButtonReply:
+				btnCopy := btn
+				if len(btn.Data) > 0 {
+					btnCopy.Data = append([]byte(nil), btn.Data...)
+				}
+				out = append(out, OpenTarget{
+					Kind:   OpenTargetBotButton,
+					Label:  botButtonLabel(btnCopy),
+					URL:    btnCopy.URL,
+					Button: &btnCopy,
+					MsgID:  msg.ID,
+				})
+			}
+		}
+	}
+	return out
 }
 
 // MessageOpenTargets returns the openable targets of a message in display order:
-// media (photo/video) first, then links in text order. Voice, audio, GIF, files,
-// stickers, phone numbers and bank cards are not openable and are omitted.
+// media (photo/video) first, then links in text order, then bot buttons. Voice,
+// audio, GIF, files, stickers, phone numbers and bank cards are not openable
+// and are omitted.
 func MessageOpenTargets(msg domain.Message) []OpenTarget {
 	var targets []OpenTarget
 
@@ -44,6 +78,7 @@ func MessageOpenTargets(msg domain.Message) []OpenTarget {
 	}
 
 	targets = append(targets, linkTargets(msg.Text, msg.Entities)...)
+	targets = append(targets, MessageButtonTargets(msg)...)
 	return targets
 }
 

@@ -351,6 +351,12 @@ func (a *Attachment) SendReaction(ctx context.Context, chatID int64, msgID int, 
 	return call(a, ctx, func(ctx context.Context, s *seat) (bool, error) { return s.SendReaction(ctx, chatID, msgID, emoji) })
 }
 
+func (a *Attachment) ClickBotButton(ctx context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (domain.BotCallbackAnswer, error) {
+		return s.ClickBotButton(ctx, chatID, msgID, data)
+	})
+}
+
 func (a *Attachment) Forward(ctx context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return do(a, ctx, func(ctx context.Context, s *seat) error { return s.Forward(ctx, fromChatID, target, msgIDs, comment) })
 }

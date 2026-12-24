@@ -11,8 +11,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/sorokin-vladimir/tele/internal/audio"
+	"github.com/sorokin-vladimir/tele/internal/domain"
 	vmedia "github.com/sorokin-vladimir/tele/internal/media"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
+	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 )
 
 // createTempMediaFile creates an empty private (0600) temp file in tmpDir with
@@ -105,6 +107,34 @@ func (m RootModel) openTarget(t components.OpenTarget) (tea.Model, tea.Cmd) {
 	switch t.Kind {
 	case components.OpenTargetLink:
 		return m, openURLCmd(t.URL)
+	case components.OpenTargetBotButton:
+		if t.Button == nil {
+			return m, nil
+		}
+		btn := *t.Button
+		switch btn.Kind {
+		case domain.BotButtonURL:
+			return m, openURLCmd(btn.URL)
+		case domain.BotButtonCopy:
+			return m, copyToClipboardCmd(btn.CopyText)
+		case domain.BotButtonReply:
+			return m.handleSendMsg(screens.SendMsgRequest{
+				ChatID:  m.currentChatID,
+				TopicID: m.currentTopicID,
+				Text:    btn.Text,
+			})
+		case domain.BotButtonCallback:
+			if m.owner == nil {
+				return m, nil
+			}
+			ctx, owner, chatID, msgID := m.ctx, m.owner, m.currentChatID, t.MsgID
+			data := append([]byte(nil), btn.Data...)
+			label := btn.Text
+			return m, func() tea.Msg {
+				ans, err := owner.ClickBotButton(ctx, chatID, msgID, data)
+				return botCallbackAnswerMsg{label: label, ans: ans, err: err}
+			}
+		}
 	case components.OpenTargetVideo:
 		if ref, ok := m.chat.SelectedMessageVideo(); ok {
 			if useInAppVideoPlayer(m.imageMode, vmedia.HasFFmpeg()) {
@@ -144,6 +174,30 @@ func (m RootModel) openAlbumPart(i int) (tea.Model, tea.Cmd) {
 		return m.startDocumentOpen(p.MsgID, p.Sender)
 	}
 	return m, nil
+}
+
+type botCallbackAnswerMsg struct {
+	label string
+	ans   domain.BotCallbackAnswer
+	err   error
+}
+
+func (m RootModel) handleBotCallbackAnswer(msg botCallbackAnswerMsg) (RootModel, tea.Cmd) {
+	if msg.err != nil {
+		return m, func() tea.Msg { return errStatus("button", msg.err) }
+	}
+	var cmds []tea.Cmd
+	if msg.ans.URL != "" {
+		cmds = append(cmds, openURLCmd(msg.ans.URL))
+	}
+	if msg.ans.Message != "" {
+		cmds = append(cmds, func() tea.Msg {
+			return StatusErrMsg{Text: msg.ans.Message, Sev: components.SeverityInfo}
+		})
+	} else {
+		m.statusBar.SetStatus("Pressed " + msg.label)
+	}
+	return m, tea.Batch(cmds...)
 }
 
 // SetURLOpenerForTest swaps the URL opener and returns a restore func, so tests

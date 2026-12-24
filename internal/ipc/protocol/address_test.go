@@ -26,6 +26,7 @@ var addressFields = []string{"AccessHash", "FileReference"}
 // address is a question rather than a leak.
 var notAddresses = map[string]bool{
 	"MediaRef.Waveform": true, // the voice note's amplitudes, drawn by the client
+	"BotButton.Data":    true, // opaque bot callback payload sent back when pressed
 }
 
 // Nothing that can reach a client carries an address out. The test walks every

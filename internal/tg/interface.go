@@ -140,6 +140,7 @@ type Client interface {
 	// set Telegram's reply states for the message, or nil when the reply states
 	// none that says which reaction is ours.
 	SendReaction(ctx context.Context, peer domain.Peer, msgID int, emoji string) ([]domain.Reaction, error)
+	ClickBotButton(ctx context.Context, peer domain.Peer, msgID int, data []byte) (domain.BotCallbackAnswer, error)
 	SetTyping(ctx context.Context, peer domain.Peer, topicID int, action domain.TypingAction) error
 	// SaveDraft persists (text != "") or clears (text == "") the message draft
 	// for a peer, synced with Telegram's other clients (#62).

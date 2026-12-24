@@ -456,6 +456,13 @@ func (o *testOwner) Forward(_ context.Context, fromChatID int64, target domain.H
 	return nil
 }
 
+func (o *testOwner) ClickBotButton(_ context.Context, _ int64, _ int, data []byte) (domain.BotCallbackAnswer, error) {
+	if o.cmdErr != nil {
+		return domain.BotCallbackAnswer{}, o.cmdErr
+	}
+	return domain.BotCallbackAnswer{Message: "Clicked " + string(data)}, nil
+}
+
 func (o *testOwner) SendReaction(_ context.Context, chatID int64, msgID int, emoji string) (bool, error) {
 	msg, ok := o.messageByID(chatID, msgID)
 	if !ok {

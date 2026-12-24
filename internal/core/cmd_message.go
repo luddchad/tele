@@ -100,6 +100,16 @@ func (o *Owner) bumpForwardTarget(fromChatID, toChatID int64, msgIDs []int) {
 // retract. That set is already in the store by then, delivered through the
 // update hook, so there is nothing to put back - only something to say
 // (#248). A reply that states no set is not judged.
+// ClickBotButton presses an inline callback button on a bot message and returns
+// Telegram's callback answer.
+func (o *Owner) ClickBotButton(ctx context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	peer, err := o.peer(chatID)
+	if err != nil {
+		return domain.BotCallbackAnswer{}, err
+	}
+	return o.client.ClickBotButton(ctx, peer, msgID, data)
+}
+
 func (o *Owner) SendReaction(ctx context.Context, chatID int64, msgID int, emoji string) (kept bool, err error) {
 	peer, err := o.peer(chatID)
 	if err != nil {

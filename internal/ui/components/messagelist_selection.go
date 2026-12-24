@@ -106,6 +106,16 @@ func (ml *MessageList) SelectedMessageOpenTargets() []OpenTarget {
 	return MessageOpenTargets(it.msg)
 }
 
+// SelectedMessageButtonTargets returns actionable bot keyboard buttons of the
+// selected message in row-major order.
+func (ml *MessageList) SelectedMessageButtonTargets() []OpenTarget {
+	it := ml.computeSelectedItem()
+	if it == nil {
+		return nil
+	}
+	return MessageButtonTargets(it.msg)
+}
+
 // computeSelectedItem returns the selected list item (album-aware), or nil. It
 // matches the selection by any of the item's part IDs so a multi-part album
 // resolves to its single item.

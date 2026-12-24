@@ -533,6 +533,18 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		if m.chat != nil {
+			btns := m.chat.SelectedMessageButtonTargets()
+			switch len(btns) {
+			case 1:
+				return m.openTarget(btns[0])
+			default:
+				if len(btns) > 1 {
+					m.openPicker = components.NewOpenPicker(btns, m.chat.PhotoContentCols())
+					return m, nil
+				}
+			}
+		}
 		return m, nil
 	}
 

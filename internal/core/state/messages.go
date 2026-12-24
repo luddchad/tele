@@ -64,6 +64,7 @@ func (s *State) ApplyEdit(msg domain.Message) (Change, bool) {
 	// The edit carries the whole current version, so its blocks replace the
 	// stored ones too — including clearing them when the new version has none.
 	s.st.UpdateMessageRich(msg.ChatID, msg.ID, msg.Rich)
+	s.st.UpdateMessageButtons(msg.ChatID, msg.ID, msg.Buttons)
 	if msg.EditDate != nil {
 		s.st.MarkMessageEdited(msg.ChatID, msg.ID, *msg.EditDate, msg.EditHidden)
 	}

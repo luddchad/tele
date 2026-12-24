@@ -158,6 +158,10 @@ func (m *mockClient) SendReaction(_ context.Context, _ domain.Peer, _ int, _ str
 	return nil, nil
 }
 
+func (m *mockClient) ClickBotButton(_ context.Context, _ domain.Peer, _ int, _ []byte) (domain.BotCallbackAnswer, error) {
+	return domain.BotCallbackAnswer{}, nil
+}
+
 func (m *mockClient) SetTyping(_ context.Context, _ domain.Peer, _ int, _ domain.TypingAction) error {
 	return nil
 }

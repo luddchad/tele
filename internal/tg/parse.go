@@ -401,7 +401,67 @@ func convertWrittenMessage(msg *tg.Message, chatID int64) domain.Message {
 		// structure for the bubble to draw.
 		out.Rich = convertRichMessage(&rich)
 	}
+	out.Buttons = convertReplyMarkup(msg.ReplyMarkup)
 	return out
+}
+
+func convertReplyMarkup(rm tg.ReplyMarkupClass) []domain.BotButtonRow {
+	switch v := rm.(type) {
+	case *tg.ReplyInlineMarkup:
+		var rows []domain.BotButtonRow
+		for _, r := range v.Rows {
+			var btns []domain.BotButton
+			for _, b := range r.Buttons {
+				btn := domain.BotButton{Text: b.Text, Kind: domain.BotButtonOther}
+				switch t := b.Type.(type) {
+				case *tg.InlineButtonTypeCallback:
+					btn.Kind = domain.BotButtonCallback
+					if len(t.Data) > 0 {
+						btn.Data = append([]byte(nil), t.Data...)
+					}
+				case *tg.InlineButtonTypeURL:
+					btn.Kind = domain.BotButtonURL
+					btn.URL = t.URL
+				case *tg.InlineButtonTypeURLAuth:
+					btn.Kind = domain.BotButtonURL
+					btn.URL = t.URL
+				case *tg.InlineButtonTypeWebView:
+					btn.Kind = domain.BotButtonURL
+					btn.URL = t.URL
+				case *tg.InlineButtonTypeCopy:
+					btn.Kind = domain.BotButtonCopy
+					btn.CopyText = t.CopyText
+				}
+				btns = append(btns, btn)
+			}
+			if len(btns) > 0 {
+				rows = append(rows, domain.BotButtonRow{Buttons: btns})
+			}
+		}
+		return rows
+	case *tg.ReplyKeyboardMarkup:
+		var rows []domain.BotButtonRow
+		for _, r := range v.Rows {
+			var btns []domain.BotButton
+			for _, b := range r.Buttons {
+				btn := domain.BotButton{Text: b.Text, Kind: domain.BotButtonOther}
+				switch t := b.Type.(type) {
+				case nil, *tg.ButtonTypeDefault:
+					btn.Kind = domain.BotButtonReply
+				case *tg.ButtonTypeSimpleWebView:
+					btn.Kind = domain.BotButtonURL
+					btn.URL = t.URL
+				}
+				btns = append(btns, btn)
+			}
+			if len(btns) > 0 {
+				rows = append(rows, domain.BotButtonRow{Buttons: btns})
+			}
+		}
+		return rows
+	default:
+		return nil
+	}
 }
 
 // reactionsUnread reports whether any recent reaction on the message is flagged

@@ -124,6 +124,10 @@ func (a *Attachment) SendReaction(ctx context.Context, chatID int64, msgID int, 
 	return ask[bool](a, ctx, "SendReaction", chatID, msgID, emoji)
 }
 
+func (a *Attachment) ClickBotButton(ctx context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	return ask[domain.BotCallbackAnswer](a, ctx, "ClickBotButton", chatID, msgID, data)
+}
+
 func (a *Attachment) Forward(ctx context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return do(a, ctx, "Forward", fromChatID, target, msgIDs, comment)
 }

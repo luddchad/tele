@@ -269,6 +269,8 @@ func openItemLabel(targets []OpenTarget) string {
 		return "Open video"
 	case OpenTargetLink:
 		return "Open link"
+	case OpenTargetBotButton:
+		return "Press button"
 	}
 	return "Open"
 }

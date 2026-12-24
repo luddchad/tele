@@ -356,6 +356,9 @@ func (m *ChatModel) VisualHasGaps() bool               { return m.msgList.Visual
 func (m *ChatModel) SelectedMessageOpenTargets() []components.OpenTarget {
 	return m.msgList.SelectedMessageOpenTargets()
 }
+func (m *ChatModel) SelectedMessageButtonTargets() []components.OpenTarget {
+	return m.msgList.SelectedMessageButtonTargets()
+}
 func (m *ChatModel) SelectedGroupMedia() []components.GroupMediaRef {
 	return m.msgList.SelectedGroupMedia()
 }

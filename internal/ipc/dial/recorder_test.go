@@ -160,6 +160,10 @@ func (r *recorder) SendReaction(_ context.Context, chatID int64, msgID int, emoj
 	err := r.took("SendReaction", chatID, msgID, emoji)
 	return result[bool](r, "SendReaction", 0), err
 }
+func (r *recorder) ClickBotButton(_ context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	err := r.took("ClickBotButton", chatID, msgID, data)
+	return result[domain.BotCallbackAnswer](r, "ClickBotButton", 0), err
+}
 func (r *recorder) Forward(_ context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return r.took("Forward", fromChatID, target, msgIDs, comment)
 }

@@ -428,6 +428,14 @@ func (o *ownerStub) SendReaction(_ context.Context, chatID int64, msgID int, emo
 	return !o.reactionNotKept, nil
 }
 
+func (o *ownerStub) ClickBotButton(_ context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error) {
+	o.calls = append(o.calls, cmdCall{name: "ClickBotButton", chatID: chatID})
+	if o.err != nil {
+		return domain.BotCallbackAnswer{}, o.err
+	}
+	return domain.BotCallbackAnswer{Message: "Clicked " + string(data)}, nil
+}
+
 func (o *ownerStub) DeleteMessages(_ context.Context, chatID int64, msgIDs []int, _ bool) error {
 	o.calls = append(o.calls, cmdCall{name: "DeleteMessages", chatID: chatID})
 	removed := make([]domain.Message, 0, len(msgIDs))

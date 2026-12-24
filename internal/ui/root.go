@@ -768,6 +768,8 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case components.CopySelectionRequest:
 		return m.copySelection(msg.WithNames)
+	case botCallbackAnswerMsg:
+		return m.handleBotCallbackAnswer(msg)
 	case components.OpenTargetChosenMsg:
 		m.openPicker = nil
 		return m.openTarget(msg.Target)

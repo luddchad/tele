@@ -382,8 +382,8 @@ func ensureMessageHistory(db *sql.DB) error {
 }
 
 // serviceMessagesVersion is the database version from which stored histories
-// hold service messages.
-const serviceMessagesVersion = 1
+// hold service messages and bot reply markups.
+const serviceMessagesVersion = 2
 
 // dropHistoriesWithoutServiceMessages drops, once, every history stored by a
 // build that dropped service messages: their runs claim to be whole while

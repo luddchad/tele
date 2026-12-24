@@ -43,7 +43,7 @@ func wrappedLineCount(text string, entities []domain.MessageEntity, contentW int
 // bubble): a static WEBP sticker or a round video note whose image is loaded,
 // with no caption, reply, or forward header that would need the bubble layout.
 func (ml *MessageList) isBareMedia(msg domain.Message) bool {
-	if msg.Text != "" || msg.Forward != nil || msg.ReplyToMsgID != 0 || msg.Media == nil {
+	if msg.Text != "" || msg.Forward != nil || msg.ReplyToMsgID != 0 || msg.Media == nil || len(msg.Buttons) > 0 {
 		return false
 	}
 	if !domain.IsStaticSticker(msg.Media, msg.Document) && msg.Media.Kind != domain.MediaVideoNote {
@@ -152,6 +152,13 @@ func (ml *MessageList) msgHeight(msg domain.Message) int {
 		// anchored above content that is not there, an under-count puts the real
 		// bottom below where the scroll clamp will go (#231).
 		h += wrappedLineCount(msg.Text, msg.Entities, ml.measureBubble(msg).actualW)
+	}
+
+	if len(msg.Buttons) > 0 {
+		if h > 0 {
+			h++ // divider row between message body and buttons
+		}
+		h += len(renderBotButtonLines(msg.Buttons, ml.measureBubble(msg).actualW))
 	}
 
 	if h == 0 {

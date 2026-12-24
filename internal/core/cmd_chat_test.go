@@ -135,6 +135,10 @@ func (s *stubClient) MarkDialogUnread(_ context.Context, _ domain.Peer, unread b
 	return s.err
 }
 
+func (s *stubClient) ClickBotButton(_ context.Context, _ domain.Peer, _ int, _ []byte) (domain.BotCallbackAnswer, error) {
+	return domain.BotCallbackAnswer{}, s.err
+}
+
 func (s *stubClient) AddToFolder(_ context.Context, _ int, _ domain.Peer, _ bool) error {
 	return s.err
 }

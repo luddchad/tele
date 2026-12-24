@@ -187,6 +187,13 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 		}
 	}
 
+	// Ensure bubble is wide enough for attached bot buttons.
+	if len(msg.Buttons) > 0 {
+		if w := measureBotButtonsWidth(msg.Buttons, maxContentW); w > actualW {
+			actualW = w
+		}
+	}
+
 	// innerW = actualW (content) + 2 (padding 1 each side).
 	innerW := actualW + 2
 
@@ -425,8 +432,18 @@ func (ml *MessageList) bubbleContentLines(msg domain.Message, m bubbleMetrics) [
 			}
 		}
 	default:
-		if len(sideLines) == 0 {
+		if len(sideLines) == 0 && len(msg.Buttons) == 0 {
 			sideLines = []string{blankRow()}
+		}
+	}
+
+	if len(msg.Buttons) > 0 {
+		if len(sideLines) > 0 {
+			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+renderButtonDivider(actualW)+theme.Pad(1)+bs.Render(b.Right))
+		}
+		for _, line := range renderBotButtonLines(msg.Buttons, actualW) {
+			line += theme.PadTo(lipgloss.Width(line), actualW)
+			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+line+theme.Pad(1)+bs.Render(b.Right))
 		}
 	}
 

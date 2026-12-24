@@ -120,9 +120,22 @@ func (p *OpenPicker) View() string {
 		}
 	}
 
+	title := "Open"
+	if len(p.targets) > 0 {
+		allButtons := true
+		for _, t := range p.targets {
+			if t.Kind != OpenTargetBotButton {
+				allButtons = false
+				break
+			}
+		}
+		if allButtons {
+			title = "Buttons"
+		}
+	}
 	outerW := innerW + 2
 	outerH := len(rows) + 2
-	box := RenderBox(strings.Join(rows, "\n"), "Open", "", hint, "", lipgloss.RoundedBorder(), nil, outerW, outerH)
+	box := RenderBox(strings.Join(rows, "\n"), title, "", hint, "", lipgloss.RoundedBorder(), nil, outerW, outerH)
 	lines := strings.Split(box, "\n")
 	for i, l := range lines {
 		lines[i] = theme.S().MenuBg.Render(l)

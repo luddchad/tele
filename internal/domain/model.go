@@ -395,6 +395,8 @@ type Message struct {
 	// unread-mention indicator when the message is incoming and unread (#155).
 	Mentioned bool
 	Forward   *ForwardInfo // nil if not forwarded
+	// Buttons holds inline or reply keyboard rows attached by a bot.
+	Buttons []BotButtonRow `json:"Buttons,omitempty"`
 	// LocalMedia describes the files of a queued media send. Set only on the
 	// bubble a client draws for an outbox entry; nil for real messages.
 	LocalMedia *LocalMedia

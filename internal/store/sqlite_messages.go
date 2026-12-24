@@ -730,6 +730,18 @@ func (s *SQLiteStore) UpdateMessageRich(chatID int64, msgID int, rich *domain.Ri
 	s.markMsgDirtyLocked(chatID, msgID)
 }
 
+// UpdateMessageButtons replaces a message's bot keyboard rows. A nil clears them.
+func (s *SQLiteStore) UpdateMessageButtons(chatID int64, msgID int, buttons []domain.BotButtonRow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h, i, ok := s.findLocked(chatID, msgID)
+	if !ok {
+		return
+	}
+	s.messages[h][i].Buttons = buttons
+	s.markMsgDirtyLocked(chatID, msgID)
+}
+
 // MarkMessageEdited records the edit time and whether the label is hidden.
 func (s *SQLiteStore) MarkMessageEdited(chatID int64, msgID int, editDate time.Time, hidden bool) {
 	s.mu.Lock()
