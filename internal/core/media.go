@@ -381,6 +381,62 @@ func (f *mediaFetcher) Invalidate(chatID int64, msgID int, slot domain.MediaSlot
 	}
 }
 
+// FetchStickerDocument downloads a sticker's document directly into the cache,
+// bypassing resolveMediaRef: a sticker from a sticker set (as opposed to one
+// attached to a message) has no owning chatID/msgID to resolve a reference
+// through, but it already carries everything DownloadDocumentToFile needs.
+func (f *mediaFetcher) FetchStickerDocument(ctx context.Context, doc domain.DocumentRef) (string, error) {
+	if f.cache == nil {
+		return "", &telerr.Error{Kind: telerr.Internal, Op: "fetch sticker", Detail: "no media cache"}
+	}
+	key := "stickerdoc_" + strconv.FormatInt(doc.ID, 10)
+	if p, ok := f.cache.Path(key); ok {
+		return p, nil
+	}
+	path, err, _ := f.inflight.Do(key, func() (any, error) {
+		if p, ok := f.cache.Path(key); ok {
+			return p, nil
+		}
+		return f.cache.Put(key, func(file *os.File) error {
+			return f.client.DownloadDocumentToFile(ctx, doc, file)
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return path.(string), nil
+}
+
+// FetchStickerDocumentThumb downloads a sticker's static thumbnail rather
+// than its full file: the cheap preview for an animated sticker (.tgs/.webm),
+// which this client has no decoder for, but whose document still carries an
+// ordinary PhotoSize thumbnail like any other document's. NotFound when the
+// sticker has none (ref.ThumbSize == "").
+func (f *mediaFetcher) FetchStickerDocumentThumb(ctx context.Context, doc domain.DocumentRef) (string, error) {
+	if f.cache == nil {
+		return "", &telerr.Error{Kind: telerr.Internal, Op: "fetch sticker thumb", Detail: "no media cache"}
+	}
+	if doc.ThumbSize == "" {
+		return "", &telerr.Error{Kind: telerr.NotFound, Op: "fetch sticker thumb", Detail: "sticker has no thumbnail"}
+	}
+	key := "stickerthumb_" + strconv.FormatInt(doc.ID, 10) + "_" + doc.ThumbSize
+	if p, ok := f.cache.Path(key); ok {
+		return p, nil
+	}
+	path, err, _ := f.inflight.Do(key, func() (any, error) {
+		if p, ok := f.cache.Path(key); ok {
+			return p, nil
+		}
+		return f.cache.Put(key, func(file *os.File) error {
+			return f.client.DownloadDocumentThumbToFile(ctx, doc, file)
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return path.(string), nil
+}
+
 func (f *mediaFetcher) key(chatID int64, msgID int, slot domain.MediaSlot) (string, error) {
 	msg, err := messageByID(f.state, chatID, msgID)
 	if err != nil {

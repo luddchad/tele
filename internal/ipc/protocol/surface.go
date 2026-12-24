@@ -60,6 +60,14 @@ var surface = map[string]any{
 	"InvalidateMedia":  core.Surface.InvalidateMedia,
 	"FetchAvatar":      core.Surface.FetchAvatar,
 	"InvalidateAvatar": core.Surface.InvalidateAvatar,
+
+	"StickerSets":               core.Surface.StickerSets,
+	"StickerSetStickers":        core.Surface.StickerSetStickers,
+	"RecentStickers":            core.Surface.RecentStickers,
+	"FavedStickers":             core.Surface.FavedStickers,
+	"FetchStickerDocument":      core.Surface.FetchStickerDocument,
+	"FetchStickerDocumentThumb": core.Surface.FetchStickerDocumentThumb,
+	"SendSticker":               core.Surface.SendSticker,
 }
 
 // Reads are the calls that change nothing about the account: what it holds,
@@ -75,6 +83,8 @@ var (
 		"FolderFilters", "GetParticipants", "KnownUser", "GetUser",
 		"FetchMedia", "SaveMedia", "OpenMediaStream", "CloseMediaStream", "InvalidateMedia", "FetchAvatar", "InvalidateAvatar",
 		"AwaitSend",
+		"StickerSets", "StickerSetStickers", "RecentStickers", "FavedStickers", "FetchStickerDocument",
+		"FetchStickerDocumentThumb",
 	)
 	Writes = set(
 		"LogOut", "EndAccount", "AnswerLogin", "SwitchLogin",
@@ -82,6 +92,7 @@ var (
 		"MarkRead", "SetFocus", "ReadReactions", "ReadMentions",
 		"EditMessage", "DeleteMessages", "SendReaction", "ClickBotButton", "Forward", "SetTyping", "SaveDraft",
 		"Send", "SendMedia", "RetryOutbox", "DiscardOutbox",
+		"SendSticker",
 	)
 )
 

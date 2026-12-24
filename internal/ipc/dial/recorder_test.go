@@ -265,3 +265,30 @@ func (r *recorder) CloseMediaStream(ctx context.Context, id uint64) error {
 	r.held(ctx, "CloseMediaStream")
 	return r.took("CloseMediaStream", id)
 }
+func (r *recorder) StickerSets(_ context.Context) ([]domain.StickerSetInfo, error) {
+	err := r.took("StickerSets")
+	return result[[]domain.StickerSetInfo](r, "StickerSets", 0), err
+}
+func (r *recorder) StickerSetStickers(_ context.Context, set domain.StickerSetInfo) ([]domain.Sticker, error) {
+	err := r.took("StickerSetStickers", set)
+	return result[[]domain.Sticker](r, "StickerSetStickers", 0), err
+}
+func (r *recorder) RecentStickers(_ context.Context) ([]domain.Sticker, error) {
+	err := r.took("RecentStickers")
+	return result[[]domain.Sticker](r, "RecentStickers", 0), err
+}
+func (r *recorder) FavedStickers(_ context.Context) ([]domain.Sticker, error) {
+	err := r.took("FavedStickers")
+	return result[[]domain.Sticker](r, "FavedStickers", 0), err
+}
+func (r *recorder) SendSticker(_ context.Context, chatID int64, docID int64, replyToMsgID, topicID int) error {
+	return r.took("SendSticker", chatID, docID, replyToMsgID, topicID)
+}
+func (r *recorder) FetchStickerDocument(_ context.Context, docID int64) (string, error) {
+	err := r.took("FetchStickerDocument", docID)
+	return result[string](r, "FetchStickerDocument", 0), err
+}
+func (r *recorder) FetchStickerDocumentThumb(_ context.Context, docID int64) (string, error) {
+	err := r.took("FetchStickerDocumentThumb", docID)
+	return result[string](r, "FetchStickerDocumentThumb", 0), err
+}

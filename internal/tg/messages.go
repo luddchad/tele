@@ -221,7 +221,24 @@ type SendMediaParams struct {
 	RandomID int64
 }
 
+// SendMedia sends media the caller has already placed an optimistic bubble
+// for (the outbox's media-send command): the real id it comes back with is
+// registered for echo suppression, so the live update that eventually carries
+// it is dropped rather than duplicating what is already on screen.
 func (c *GotdClient) SendMedia(ctx context.Context, p SendMediaParams) (int, error) {
+	realID, err := c.sendMediaRPC(ctx, p)
+	if realID != 0 {
+		c.suppressMu.Lock()
+		c.suppressIDs[realID] = struct{}{}
+		c.suppressMu.Unlock()
+	}
+	return realID, err
+}
+
+// sendMediaRPC is messages.sendMedia itself, without registering the sent id
+// for echo suppression. SendSticker uses it directly because it inserts no
+// optimistic bubble of its own.
+func (c *GotdClient) sendMediaRPC(ctx context.Context, p SendMediaParams) (int, error) {
 	api, err := c.acquireAPI()
 	if err != nil {
 		return 0, err
@@ -237,11 +254,6 @@ func (c *GotdClient) SendMedia(ctx context.Context, p SendMediaParams) (int, err
 			return err
 		}
 		realID = extractSentMessageID(updates, p.RandomID)
-		if realID != 0 {
-			c.suppressMu.Lock()
-			c.suppressIDs[realID] = struct{}{}
-			c.suppressMu.Unlock()
-		}
 		c.traceLog.Debug("SendMedia ok", zap.Int64("peer_id", p.Peer.ID), zap.Int("real_id", realID))
 		return nil
 	})

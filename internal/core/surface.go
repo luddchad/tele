@@ -135,6 +135,25 @@ type Surface interface {
 	// file, so the client never has to notice the change itself.
 	FetchAvatar(ctx context.Context, userID, avatarID int64) (string, error)
 	InvalidateAvatar(userID, avatarID int64)
+
+	// Stickers. StickerSets/RecentStickers/FavedStickers feed the picker's left
+	// pane, StickerSetStickers its right pane once a set is chosen, and
+	// SendSticker sends the highlighted one (no upload: the sticker is already
+	// on Telegram's servers).
+	StickerSets(ctx context.Context) ([]domain.StickerSetInfo, error)
+	StickerSetStickers(ctx context.Context, set domain.StickerSetInfo) ([]domain.Sticker, error)
+	RecentStickers(ctx context.Context) ([]domain.Sticker, error)
+	FavedStickers(ctx context.Context) ([]domain.Sticker, error)
+	// FetchStickerDocument and SendSticker take a sticker's id rather than its
+	// domain.DocumentRef: a client never holds the document's Telegram address
+	// (AccessHash/FileReference are stripped from everything a
+	// StickerSetStickers/RecentStickers/FavedStickers answer carries, #209), so
+	// the owner resolves the id against what it remembered fetching it.
+	FetchStickerDocument(ctx context.Context, docID int64) (string, error)
+	// FetchStickerDocumentThumb is FetchStickerDocument for an animated
+	// sticker's static thumbnail rather than its (undecodable here) full file.
+	FetchStickerDocumentThumb(ctx context.Context, docID int64) (string, error)
+	SendSticker(ctx context.Context, chatID int64, docID int64, replyToMsgID, topicID int) error
 }
 
 // The in-process attachment offers the whole surface; asserted here so the

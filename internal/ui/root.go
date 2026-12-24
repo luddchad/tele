@@ -227,6 +227,7 @@ type RootModel struct {
 	contextMenu      *components.ContextMenu
 	chatMenu         *components.ChatContextMenu
 	reactionPicker   *components.ReactionPicker
+	stickerPicker    *components.StickerPicker
 	help             *components.HelpModal
 	settings         *components.SettingsModal
 	confirmQuit      *components.ConfirmModal
@@ -523,6 +524,7 @@ func (m RootModel) Search() *screens.SearchModel { return m.searchModel }
 func (m RootModel) ContextMenuOpen() bool        { return m.contextMenu != nil }
 func (m RootModel) ChatMenuOpen() bool           { return m.chatMenu != nil }
 func (m RootModel) ReactionPickerOpen() bool     { return m.reactionPicker != nil }
+func (m RootModel) StickerPickerOpen() bool      { return m.stickerPicker != nil }
 func (m RootModel) MentionPopupOpen() bool       { return m.mentionPopup != nil }
 func (m RootModel) OpenPickerOpen() bool         { return m.openPicker != nil }
 func (m RootModel) FilePickerOpen() bool         { return m.filePicker != nil }
@@ -666,6 +668,22 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleEditMsgFailed(msg)
 	case components.ReactConfirmedMsg:
 		return m.handleReactConfirmed(msg)
+	case stickerPickerDataMsg:
+		return m.handleStickerPickerData(msg)
+	case stickerPickerDataFailedMsg:
+		return m.handleStickerPickerDataFailed(msg)
+	case stickerGroupLoadedMsg:
+		return m.handleStickerGroupLoaded(msg)
+	case components.StickerGroupFocusedMsg:
+		return m.handleStickerGroupFocused(msg)
+	case components.StickerPickedMsg:
+		return m.handleStickerPicked(msg)
+	case components.CloseStickerPickerMsg:
+		return m.closeStickerPicker()
+	case stickerPreviewReadyMsg:
+		return m.handleStickerPreviewReady(msg)
+	case stickerSendFailedMsg:
+		return m.handleStickerSendFailed(msg)
 	case components.MentionSelectedMsg:
 		return m.handleMentionSelected(msg)
 	case components.CloseMentionPopupMsg:

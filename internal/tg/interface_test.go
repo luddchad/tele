@@ -170,6 +170,26 @@ func (m *mockClient) SaveDraft(_ context.Context, _ domain.Peer, _ int, _ string
 	return nil
 }
 
+func (m *mockClient) GetAllStickers(_ context.Context) ([]domain.StickerSetInfo, error) {
+	return nil, nil
+}
+
+func (m *mockClient) GetStickerSet(_ context.Context, _ domain.StickerSetInfo) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (m *mockClient) GetRecentStickers(_ context.Context) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (m *mockClient) GetFavedStickers(_ context.Context) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (m *mockClient) SendSticker(_ context.Context, _ domain.Peer, _ domain.DocumentRef, _, _ int) (int, error) {
+	return 0, nil
+}
+
 func (m *mockClient) Updates() <-chan store.Event {
 	return m.events
 }

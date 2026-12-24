@@ -25,7 +25,7 @@ func KnownActions() map[Action]bool {
 		ActionChatSearch: true, ActionSearch: true,
 		ActionMessageSearch: true, ActionMessageSearchAll: true, ActionToggleScope: true,
 		ActionOpenInViewer: true, ActionOpenExternal: true, ActionOpenContextMenu: true,
-		ActionCancel: true, ActionReply: true, ActionReact: true, ActionEdit: true,
+		ActionCancel: true, ActionReply: true, ActionReact: true, ActionOpenStickerPicker: true, ActionEdit: true,
 		ActionForward: true,
 		ActionDelete:  true, ActionDeleteRevoke: true, ActionDeleteMe: true,
 		ActionJumpToOriginal: true, ActionPlayVoice: true, ActionDownloadFile: true,

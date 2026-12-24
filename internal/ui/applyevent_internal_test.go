@@ -359,6 +359,34 @@ func (o *ownerStub) InvalidateAvatar(userID, avatarID int64) {
 	o.avatarsInvalidated = append(o.avatarsInvalidated, avatarKey{userID, avatarID})
 }
 
+func (o *ownerStub) StickerSets(_ context.Context) ([]domain.StickerSetInfo, error) {
+	return nil, nil
+}
+
+func (o *ownerStub) StickerSetStickers(_ context.Context, _ domain.StickerSetInfo) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (o *ownerStub) RecentStickers(_ context.Context) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (o *ownerStub) FavedStickers(_ context.Context) ([]domain.Sticker, error) {
+	return nil, nil
+}
+
+func (o *ownerStub) SendSticker(_ context.Context, _ int64, _ int64, _, _ int) error {
+	return nil
+}
+
+func (o *ownerStub) FetchStickerDocument(_ context.Context, _ int64) (string, error) {
+	return "", nil
+}
+
+func (o *ownerStub) FetchStickerDocumentThumb(_ context.Context, _ int64) (string, error) {
+	return "", nil
+}
+
 func (o *ownerStub) SetTyping(_ context.Context, h domain.HistoryKey, _ domain.TypingAction) error {
 	o.calls = append(o.calls, cmdCall{name: "SetTyping", chatID: h.ChatID})
 	return o.err

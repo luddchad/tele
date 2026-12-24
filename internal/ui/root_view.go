@@ -157,6 +157,13 @@ func (m RootModel) View() tea.View {
 		if m.reactionPicker != nil {
 			content = m.overlayMenuNearBubble(content, m.reactionPicker.View(), chatPanelLeft, chatBoxW)
 		}
+		if m.stickerPicker != nil {
+			// Integer-stamped like photoViewerView/videoPlayerView, not
+			// overlayCenter: the preview pane may carry Kitty Unicode
+			// placeholder cells, which lipgloss-based centering measures
+			// wrong (#177).
+			content = m.stickerPickerView(dimBackground(content))
+		}
 		if m.mentionPopup != nil {
 			content = m.overlayAboveComposer(content, m.mentionPopup.View(), chatPanelLeft)
 		}

@@ -361,6 +361,36 @@ func (a *Attachment) Forward(ctx context.Context, fromChatID int64, target domai
 	return do(a, ctx, func(ctx context.Context, s *seat) error { return s.Forward(ctx, fromChatID, target, msgIDs, comment) })
 }
 
+func (a *Attachment) StickerSets(ctx context.Context) ([]domain.StickerSetInfo, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.StickerSetInfo, error) { return s.StickerSets(ctx) })
+}
+
+func (a *Attachment) StickerSetStickers(ctx context.Context, set domain.StickerSetInfo) ([]domain.Sticker, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Sticker, error) { return s.StickerSetStickers(ctx, set) })
+}
+
+func (a *Attachment) RecentStickers(ctx context.Context) ([]domain.Sticker, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Sticker, error) { return s.RecentStickers(ctx) })
+}
+
+func (a *Attachment) FavedStickers(ctx context.Context) ([]domain.Sticker, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Sticker, error) { return s.FavedStickers(ctx) })
+}
+
+func (a *Attachment) SendSticker(ctx context.Context, chatID int64, docID int64, replyToMsgID, topicID int) error {
+	return do(a, ctx, func(ctx context.Context, s *seat) error {
+		return s.SendSticker(ctx, chatID, docID, replyToMsgID, topicID)
+	})
+}
+
+func (a *Attachment) FetchStickerDocument(ctx context.Context, docID int64) (string, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (string, error) { return s.FetchStickerDocument(ctx, docID) })
+}
+
+func (a *Attachment) FetchStickerDocumentThumb(ctx context.Context, docID int64) (string, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (string, error) { return s.FetchStickerDocumentThumb(ctx, docID) })
+}
+
 func (a *Attachment) SetTyping(ctx context.Context, h domain.HistoryKey, action domain.TypingAction) error {
 	return do(a, ctx, func(ctx context.Context, s *seat) error { return s.SetTyping(ctx, h, action) })
 }

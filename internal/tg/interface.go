@@ -151,6 +151,21 @@ type Client interface {
 	// SaveDraft persists (text != "") or clears (text == "") the message draft
 	// for a peer, synced with Telegram's other clients (#62).
 	SaveDraft(ctx context.Context, peer domain.Peer, topicID int, text string) error
+	// GetAllStickers lists every sticker set installed on the account
+	// (messages.getAllStickers).
+	GetAllStickers(ctx context.Context) ([]domain.StickerSetInfo, error)
+	// GetStickerSet fetches every sticker belonging to one set
+	// (messages.getStickerSet).
+	GetStickerSet(ctx context.Context, set domain.StickerSetInfo) ([]domain.Sticker, error)
+	// GetRecentStickers fetches the account's recently-used stickers
+	// (messages.getRecentStickers), newest first.
+	GetRecentStickers(ctx context.Context) ([]domain.Sticker, error)
+	// GetFavedStickers fetches the account's favorited stickers
+	// (messages.getFavedStickers).
+	GetFavedStickers(ctx context.Context) ([]domain.Sticker, error)
+	// SendSticker sends an existing sticker document by reference, via
+	// messages.sendMedia with InputMediaDocument; no upload is involved.
+	SendSticker(ctx context.Context, peer domain.Peer, doc domain.DocumentRef, replyToMsgID, topicID int) (int, error)
 	// Updates returns a channel of incoming Telegram events.
 	Updates() <-chan store.Event
 }

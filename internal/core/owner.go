@@ -14,6 +14,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/mediacache"
 	"github.com/sorokin-vladimir/tele/internal/store"
+	"github.com/sorokin-vladimir/tele/internal/telerr"
 	internaltg "github.com/sorokin-vladimir/tele/internal/tg"
 )
 
@@ -121,6 +122,11 @@ type Owner struct {
 	// thumbnails (#223, ADR 0007).
 	avatars *avatarFetcher
 
+	// stickerDocs remembers sticker documents by id, server-side, so a later
+	// SendSticker/FetchStickerDocument can resolve a client-held id back to its
+	// Telegram address. See stickers.go.
+	stickerDocs *stickerDocCache
+
 	// outbox is the durable send queue. Sends are handed to it and drained by
 	// one worker; nothing about a send lives in a client's memory (#193).
 	outbox *outbox.Store
@@ -162,6 +168,7 @@ func New(cfg *config.Config, log *zap.Logger, st *state.State, client Connection
 	o.acct.c.HistoryPage = cfg.UI.HistoryLimit
 	o.media = newMediaFetcher(client, st, log)
 	o.avatars = newAvatarFetcher(client, log)
+	o.stickerDocs = newStickerDocCache()
 	if client != nil {
 		o.events = client.Updates()
 	}
@@ -267,4 +274,29 @@ func (o *Owner) FetchMedia(ctx context.Context, chatID int64, msgID int, slot do
 // fetch downloads it again rather than handing back the same broken entry.
 func (o *Owner) InvalidateMedia(chatID int64, msgID int, slot domain.MediaSlot) {
 	o.media.Invalidate(chatID, msgID, slot)
+}
+
+// FetchStickerDocument downloads one sticker's document into the owner's cache
+// if it is not there already, and returns the path. Unlike FetchMedia it takes
+// a bare sticker id rather than a (chatID, msgID) address — a sticker offered
+// by the picker belongs to a sticker set, not to any message — and like
+// SendSticker it resolves that id against what StickerSetStickers /
+// RecentStickers / FavedStickers remembered fetching, since the client itself
+// never holds the document's Telegram address (#209).
+func (o *Owner) FetchStickerDocument(ctx context.Context, docID int64) (string, error) {
+	doc, ok := o.stickerDoc(docID)
+	if !ok {
+		return "", &telerr.Error{Kind: telerr.NotFound, Op: "fetch sticker", Detail: "sticker not found; reopen the picker"}
+	}
+	return o.media.FetchStickerDocument(ctx, doc)
+}
+
+// FetchStickerDocumentThumb is FetchStickerDocument for an animated sticker's
+// static thumbnail instead of its full (undecodable here) file.
+func (o *Owner) FetchStickerDocumentThumb(ctx context.Context, docID int64) (string, error) {
+	doc, ok := o.stickerDoc(docID)
+	if !ok {
+		return "", &telerr.Error{Kind: telerr.NotFound, Op: "fetch sticker", Detail: "sticker not found; reopen the picker"}
+	}
+	return o.media.FetchStickerDocumentThumb(ctx, doc)
 }

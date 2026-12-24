@@ -126,7 +126,7 @@ func (ml *MessageList) mediaBox(msg domain.Message, imgW, imgH int) (cols, rows 
 	cw, ch := media.CellPx()
 	maxCols := ml.photoContentCols()
 	switch {
-	case domain.IsStaticSticker(msg.Media, msg.Document):
+	case msg.Media != nil && msg.Media.Kind == domain.MediaSticker:
 		maxCols = ml.compactMediaCols()
 	case msg.Media != nil && msg.Media.Kind == domain.MediaVideoNote:
 		maxCols = ml.videoNoteCols()
@@ -298,7 +298,11 @@ func (ml *MessageList) PreviewImageID(msg domain.Message) (int64, bool) {
 		// Telegram GIFs are silent MP4s; show the document thumbnail inline like a
 		// video (Phase 2b animates the selected one).
 		return msg.Document.ID, true
-	case ml.imageMode == media.ModeKitty && domain.IsStaticSticker(msg.Media, msg.Document):
+	case ml.imageMode == media.ModeKitty && msg.Media.Kind == domain.MediaSticker && msg.Document != nil &&
+		(msg.Document.MimeType == "image/webp" || msg.Document.ThumbSize != ""):
+		// A static WEBP decodes as its own full document; an animated sticker
+		// (.tgs/.webm, no decoder here) falls back to its ordinary document
+		// thumbnail instead.
 		return msg.Document.ID, true
 	}
 	return 0, false

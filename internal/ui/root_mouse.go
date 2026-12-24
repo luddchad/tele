@@ -51,7 +51,7 @@ func (m RootModel) mouseBlocked() bool {
 		return true
 	}
 	return m.chatPicker != nil || m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
-		m.chatMenu != nil || m.reactionPicker != nil || m.photoViewer != nil ||
+		m.chatMenu != nil || m.reactionPicker != nil || m.stickerPicker != nil || m.photoViewer != nil ||
 		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil
 }
 

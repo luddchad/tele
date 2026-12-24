@@ -169,6 +169,24 @@ func IsStaticSticker(m *MediaRef, d *DocumentRef) bool {
 		d != nil && d.MimeType == "image/webp"
 }
 
+// StickerSetInfo identifies one sticker set, enough to list it in a picker and
+// then ask for its stickers (messages.getStickerSet). ID/AccessHash of zero
+// name the synthetic "Recent"/"Favorites" groups, which have no set to fetch.
+type StickerSetInfo struct {
+	ID         int64
+	AccessHash int64
+	Title      string
+	ShortName  string
+	Count      int
+}
+
+// Sticker is one sticker belonging to a set: its document (for download/send)
+// plus the emoji it is filed under.
+type Sticker struct {
+	Document DocumentRef
+	Emoji    string
+}
+
 // MediaRef is the display-level description of a message's media. PhotoRef
 // remains the download-capable reference and is set only for photos.
 type MediaRef struct {

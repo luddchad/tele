@@ -169,6 +169,17 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.reactionPicker = newPicker
 		return m, cmd
 	}
+	if m.stickerPicker != nil {
+		newPicker, cmd := m.stickerPicker.Update(msg)
+		m.stickerPicker = newPicker
+		if m.stickerPicker == nil {
+			// Esc: components.StickerPicker.Update already returned nil, same
+			// as ReactionPicker's; cmd carries the CloseStickerPickerMsg that
+			// cleans up the Kitty placement.
+			return m, cmd
+		}
+		return m, tea.Batch(cmd, m.updateStickerPreviewCmd())
+	}
 	if m.openPicker != nil {
 		newPicker, cmd := m.openPicker.Update(msg)
 		m.openPicker = newPicker
@@ -506,6 +517,13 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if action == keys.ActionReact && m.focus == FocusChat {
 		if m.chat != nil {
 			return m.openReactionPicker(m.chat.SelectedMessageID()), nil
+		}
+		return m, nil
+	}
+
+	if action == keys.ActionOpenStickerPicker && m.focus == FocusChat {
+		if m.chat != nil && m.owner != nil {
+			return m.openStickerPicker()
 		}
 		return m, nil
 	}

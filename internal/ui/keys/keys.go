@@ -131,6 +131,7 @@ func DefaultKeyMap() KeyMap {
 			"V":      ActionVisualSelect,
 			"m":      ActionVisualMark,
 			"P":      ActionShowProfile,
+			"v":      ActionOpenStickerPicker,
 		},
 		ContextComposer: {
 			"enter":  ActionConfirm,

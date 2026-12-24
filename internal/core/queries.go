@@ -166,6 +166,62 @@ func (o *Owner) InvalidateAvatar(userID, avatarID int64) {
 	o.avatars.Invalidate(userID, avatarID)
 }
 
+// StickerSets answers with every sticker set installed on the account, for the
+// picker's left pane. It is a query like Chats/SearchContacts: a one-off
+// answer for a modal that stays open a few seconds, not a projection.
+func (o *Owner) StickerSets(ctx context.Context) ([]domain.StickerSetInfo, error) {
+	return o.client.GetAllStickers(ctx)
+}
+
+// StickerSetStickers answers with every sticker belonging to one set, for the
+// picker's right pane once a set is selected. Every sticker's document is
+// remembered server-side (rememberStickerDocs) so a later SendSticker can
+// resolve it by id alone.
+func (o *Owner) StickerSetStickers(ctx context.Context, set domain.StickerSetInfo) ([]domain.Sticker, error) {
+	stickers, err := o.client.GetStickerSet(ctx, set)
+	o.rememberStickerDocs(stickers)
+	return stickers, err
+}
+
+// RecentStickers answers with the account's recently-used stickers, shown in
+// the picker's synthetic "Recent" group.
+func (o *Owner) RecentStickers(ctx context.Context) ([]domain.Sticker, error) {
+	stickers, err := o.client.GetRecentStickers(ctx)
+	o.rememberStickerDocs(stickers)
+	return stickers, err
+}
+
+// FavedStickers answers with the account's favorited stickers, shown in the
+// picker's synthetic "Favorites" group.
+func (o *Owner) FavedStickers(ctx context.Context) ([]domain.Sticker, error) {
+	stickers, err := o.client.GetFavedStickers(ctx)
+	o.rememberStickerDocs(stickers)
+	return stickers, err
+}
+
+// SendSticker sends an existing sticker into chatID, addressed by the id a
+// client already holds from a StickerSetStickers/RecentStickers/FavedStickers
+// answer. Like Forward, it bypasses the upload outbox: the sticker is already
+// on Telegram's servers, so there is no local file to persist or retry.
+//
+// It takes an id rather than the sticker's own domain.DocumentRef because a
+// client never holds the Telegram address (AccessHash/FileReference) a send
+// needs: those are stripped from everything that crosses to a client (#209,
+// protocol.StripAddresses), so the only thing a client can hand back is the
+// id, and the owner resolves the rest from what it remembered fetching it.
+func (o *Owner) SendSticker(ctx context.Context, chatID int64, docID int64, replyToMsgID, topicID int) error {
+	peer, err := o.peer(chatID)
+	if err != nil {
+		return err
+	}
+	doc, ok := o.stickerDoc(docID)
+	if !ok {
+		return &telerr.Error{Kind: telerr.NotFound, Op: "send sticker", Detail: "sticker not found; reopen the picker"}
+	}
+	_, err = o.client.SendSticker(ctx, peer, doc, replyToMsgID, topicID)
+	return err
+}
+
 // userAddress works out how a user can be named to Telegram: by the access hash
 // of their dialog when one exists, then by one Telegram handed out earlier, and
 // otherwise through a message they wrote, which is the only address left for
