@@ -20,7 +20,7 @@ func (m RootModel) focusedContext() keys.Context {
 }
 
 func (m RootModel) focusPrev() (tea.Model, tea.Cmd) {
-	hasFolders := m.folderBar != nil && m.folderBar.HasFolders()
+	hasFolders := m.hasVisibleFolders()
 	switch m.focus {
 	case FocusChat:
 		return m.focusPane(FocusChatList)
@@ -36,7 +36,7 @@ func (m RootModel) focusPrev() (tea.Model, tea.Cmd) {
 }
 
 func (m RootModel) focusNext() (tea.Model, tea.Cmd) {
-	hasFolders := m.folderBar != nil && m.folderBar.HasFolders()
+	hasFolders := m.hasVisibleFolders()
 	switch m.focus {
 	case FocusFolders:
 		return m.focusPane(FocusChatList)
@@ -66,6 +66,12 @@ func (m RootModel) focusPane(target Focus) (tea.Model, tea.Cmd) {
 		newPane, _ := m.chat.Update(keys.ActionMsg{Action: keys.ActionNormal})
 		m.chat = newPane.(*screens.ChatModel)
 	}
+	var relayoutCmd tea.Cmd
+	if m.sidebarHidden && (target == FocusFolders || target == FocusChatList) {
+		m.sidebarHidden = false
+		m.applyLayout()
+		relayoutCmd = m.retransmitOnColsChange()
+	}
 	m.focus = target
 	m.chatList.SetFocused(target == FocusChatList)
 	if m.forum != nil {
@@ -85,8 +91,8 @@ func (m RootModel) focusPane(target Focus) (tea.Model, tea.Cmd) {
 		// A reaction that arrived while the pane was not focused is only being
 		// looked at now, so this is when it counts as seen.
 		if m.chatUnreadReactions > 0 {
-			return m, m.readReactionsCmd(m.currentHistory())
+			return m, tea.Batch(relayoutCmd, m.readReactionsCmd(m.currentHistory()))
 		}
 	}
-	return m, nil
+	return m, relayoutCmd
 }

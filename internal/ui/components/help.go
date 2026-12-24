@@ -49,7 +49,7 @@ var helpSectionSpecs = []helpSectionSpec{
 // shows.
 var actionDisplayOrder = []keys.Action{
 	keys.ActionFocusFolders, keys.ActionFocusChatList, keys.ActionFocusChat,
-	keys.ActionFocusPrev, keys.ActionFocusNext,
+	keys.ActionFocusPrev, keys.ActionFocusNext, keys.ActionToggleSidebar, keys.ActionPickChats,
 	keys.ActionUp, keys.ActionDown, keys.ActionCursorUp, keys.ActionCursorDown,
 	keys.ActionGoTop, keys.ActionGoBottom, keys.ActionScrollHalfUp, keys.ActionScrollHalfDown,
 	keys.ActionInsert, keys.ActionNormal, keys.ActionConfirm,

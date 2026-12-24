@@ -16,6 +16,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/core/state"
 	"github.com/sorokin-vladimir/tele/internal/store"
 	internaltg "github.com/sorokin-vladimir/tele/internal/tg"
+	"github.com/sorokin-vladimir/tele/internal/visiblechats"
 )
 
 // account is everything tele holds for one account while it runs: the
@@ -75,6 +76,8 @@ func openAccount(d accountDeps) (*account, error) {
 	}
 	conn := d.connect(endpoint, internaltg.NewSQLiteStateStorage(sqliteStore.DB()))
 	owner := core.New(d.cfg, d.log, state.New(sqliteStore), conn, d.notifier)
+	stateDir := d.startup.stateDir
+	owner.SetNotifyFilter(func(chatID int64) bool { return visiblechats.IsAllowed(stateDir, chatID) })
 	// The owner judges Telegram's dates by Telegram's clock, which the
 	// connection knows and the local one may not.
 	if clocked, ok := conn.(interface{ ServerTimeOffset() time.Duration }); ok {

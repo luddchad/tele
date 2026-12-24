@@ -273,6 +273,42 @@ func TestBuildChatList_CustomFolderIncludesAnArchivedChatByCategory(t *testing.T
 	assert.Equal(t, int64(2), got.Rows[0].ID)
 }
 
+func TestBuildChatList_AllowedChatIDsFiltersAndClearsFolders(t *testing.T) {
+	r := &fakeReader{
+		chats: []domain.Chat{
+			{ID: 1, Title: "Allowed 1", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}, UnreadCount: 2},
+			{ID: 2, Title: "Hidden", Peer: domain.Peer{ID: 2, Type: domain.PeerGroup}, UnreadCount: 5},
+			{ID: 3, Title: "Allowed Archived", Peer: domain.Peer{ID: 3, Type: domain.PeerChannel}, IsArchived: true},
+		},
+		filters: []domain.FolderFilter{{ID: 7, Title: "Groups", Groups: true}},
+	}
+
+	got := project.BuildChatList(r, project.ChatListWindow{
+		Folder:         7,
+		Offset:         0,
+		Limit:          10,
+		AllowedChatIDs: []int64{1, 3},
+	})
+
+	require.Len(t, got.Rows, 2)
+	assert.Equal(t, int64(1), got.Rows[0].ID)
+	assert.Equal(t, int64(3), got.Rows[1].ID)
+	assert.Equal(t, 2, got.Total)
+	assert.Empty(t, got.Folders.Filters)
+	assert.Empty(t, got.Folders.Unread)
+	assert.False(t, got.Folders.ArchivePresent)
+
+	// Pagination still applies to allowed chats.
+	paged := project.BuildChatList(r, project.ChatListWindow{
+		Offset:         1,
+		Limit:          1,
+		AllowedChatIDs: []int64{1, 3},
+	})
+	require.Len(t, paged.Rows, 1)
+	assert.Equal(t, int64(3), paged.Rows[0].ID)
+	assert.Equal(t, 2, paged.Total)
+}
+
 func TestBuildChatList_CustomFolderIncludesAnArchivedExplicitPeer(t *testing.T) {
 	r := &fakeReader{
 		chats: []domain.Chat{

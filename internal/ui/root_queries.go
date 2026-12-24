@@ -74,7 +74,17 @@ func (m RootModel) handleSearchChats(msg searchChatsMsg) (RootModel, tea.Cmd) {
 		return m, func() tea.Msg { return errStatus("chats", msg.err) }
 	}
 	if m.searchModel != nil {
-		m.searchModel.SetChats(msg.chats)
+		chats := msg.chats
+		if m.hasAllowedFilter() {
+			filtered := make([]project.ChatRow, 0, len(chats))
+			for _, c := range chats {
+				if m.isChatAllowed(c.ID) {
+					filtered = append(filtered, c)
+				}
+			}
+			chats = filtered
+		}
+		m.searchModel.SetChats(chats)
 	}
 	return m, nil
 }

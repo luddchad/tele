@@ -94,7 +94,7 @@ func (o *Owner) handleEvent(evt store.Event) {
 	notify := o.Config().UI.Notifications
 	if n, ok := decideNotification(o.state.Store(), evt, focused,
 		notify.Preview, now); ok {
-		if notify.Desktop {
+		if notify.Desktop && (o.notifyFilter == nil || o.notifyFilter(n.ChatID)) {
 			if err := o.notifier.Notify(n.Title, n.Body); err != nil {
 				o.log.Warn("desktop notification failed", zap.Error(err))
 			}

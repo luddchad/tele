@@ -27,6 +27,10 @@ type paneLayout struct {
 // one cell on every side; the pane content height is height-3 (one status-bar
 // row plus a top and bottom border).
 func computeLayout(width, height, composerHeight int, folderBarVisible bool) paneLayout {
+	return computeLayoutWithSidebar(width, height, composerHeight, folderBarVisible, false)
+}
+
+func computeLayoutWithSidebar(width, height, composerHeight int, folderBarVisible, sidebarHidden bool) paneLayout {
 	contentH := height - 3
 	if contentH < 0 {
 		contentH = 0
@@ -36,8 +40,17 @@ func computeLayout(width, height, composerHeight int, folderBarVisible bool) pan
 		msgH = 0
 	}
 	lay := paneLayout{
-		hasFolders: folderBarVisible,
+		hasFolders: folderBarVisible && !sidebarHidden,
 		statusBar:  components.Rect{Top: height - 1, Left: 0, Height: 1, Width: width},
+	}
+	if sidebarHidden {
+		chatInnerW := width - 2
+		if chatInnerW < 0 {
+			chatInnerW = 0
+		}
+		lay.messages = components.Rect{Top: 1, Left: 1, Height: msgH, Width: chatInnerW}
+		lay.composer = components.Rect{Top: 1 + msgH, Left: 1, Height: composerHeight, Width: chatInnerW}
+		return lay
 	}
 	if folderBarVisible {
 		_, chatlistW, chatW := layout.SplitThree(width, foldersSidebarW, 0.30)
@@ -55,4 +68,28 @@ func computeLayout(width, height, composerHeight int, folderBarVisible bool) pan
 		lay.composer = components.Rect{Top: 1 + msgH, Left: chatLeft + 1, Height: composerHeight, Width: rightW - 2}
 	}
 	return lay
+}
+
+func (m RootModel) currentLayout() paneLayout {
+	return computeLayoutWithSidebar(m.width, m.height, m.chat.ComposerHeight(),
+		m.hasVisibleFolders(), m.sidebarHidden)
+}
+
+func (m *RootModel) applyLayout() {
+	if m.width <= 0 || m.height <= 0 {
+		return
+	}
+	lay := m.currentLayout()
+	if lay.hasFolders && m.folderBar != nil {
+		m.folderBar.SetSize(lay.folders.Width, lay.folders.Height)
+	}
+	if !m.sidebarHidden {
+		m.chatList.SetSize(lay.chatList.Width, lay.chatList.Height)
+		if m.forum != nil {
+			m.forum.SetSize(lay.chatList.Width, lay.chatList.Height)
+			m.syncTopicListWindow()
+		}
+		m.syncChatListWindow()
+	}
+	m.chat.SetSize(lay.messages.Width, lay.messages.Height+lay.composer.Height)
 }

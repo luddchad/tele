@@ -18,9 +18,10 @@ func (m RootModel) selectFolder(id int) (RootModel, tea.Cmd) {
 	if m.owner != nil && m.chatListSub != 0 {
 		offset, limit, _ := m.chatList.WindowRequest()
 		m.owner.MoveWindow(m.chatListSub, project.ChatListWindow{
-			Folder: id,
-			Offset: offset,
-			Limit:  limit,
+			Folder:         id,
+			Offset:         offset,
+			Limit:          limit,
+			AllowedChatIDs: m.allowedChats,
 		})
 	}
 	return m, nil

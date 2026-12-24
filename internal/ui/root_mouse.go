@@ -28,12 +28,11 @@ func rectContains(r components.Rect, x, y int) bool {
 // coordinates local to that region's content rect. Returns regionNone for
 // borders, the status bar gaps, or anywhere outside a pane.
 func (m RootModel) hitTest(x, y int) (region, int, int) {
-	lay := computeLayout(m.width, m.height, m.chat.ComposerHeight(),
-		m.folderBar != nil && m.folderBar.HasFolders())
+	lay := m.currentLayout()
 	switch {
 	case lay.hasFolders && rectContains(lay.folders, x, y):
 		return regionFolders, x - lay.folders.Left, y - lay.folders.Top
-	case rectContains(lay.chatList, x, y):
+	case !m.sidebarHidden && rectContains(lay.chatList, x, y):
 		return regionChatList, x - lay.chatList.Left, y - lay.chatList.Top
 	case rectContains(lay.messages, x, y):
 		return regionMessages, x - lay.messages.Left, y - lay.messages.Top
@@ -51,7 +50,7 @@ func (m RootModel) mouseBlocked() bool {
 	if m.screen == ScreenLogin {
 		return true
 	}
-	return m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
+	return m.chatPicker != nil || m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
 		m.chatMenu != nil || m.reactionPicker != nil || m.photoViewer != nil ||
 		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil
 }

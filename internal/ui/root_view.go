@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"strings"
 
@@ -80,6 +81,9 @@ func (m RootModel) View() tea.View {
 		}
 
 		chatListTitle := "[1] Chats"
+		if len(m.allowedChats) > 0 && m.forum == nil {
+			chatListTitle = fmt.Sprintf("[1] Chats (%d)", len(m.allowedChats))
+		}
 		middleView, middleScroll := m.chatList.View(), m.chatList.ScrollInfo()
 		if m.forum != nil {
 			// A forum's topic list fills the pane where the chat list was (#275).
@@ -97,7 +101,15 @@ func (m RootModel) View() tea.View {
 		var main string
 		var chatPanelLeft, chatBoxW int
 		var chatListLeft, chatListBoxW int
-		if m.folderBar != nil && m.folderBar.HasFolders() {
+		if m.sidebarHidden {
+			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: 0, TrackLen: m.chat.MessageListHeight()}
+			chatView := components.RenderBox(m.chat.View(), chatTitle, chatDot, "", "", chatBorder, chatFg, m.width, innerH, chatSB)
+			main = chatView
+			chatPanelLeft = 0
+			chatBoxW = m.width
+			chatListLeft = 0
+			chatListBoxW = 0
+		} else if m.hasVisibleFolders() {
 			const sidebarW = 18
 			_, chatlistW, chatW := layout.SplitThree(m.width, sidebarW, 0.30)
 			foldersSB := &components.Scrollbar{Info: m.folderBar.ScrollInfo(), TrackTop: 0, TrackLen: innerH}
@@ -127,6 +139,9 @@ func (m RootModel) View() tea.View {
 		}
 
 		content = main + "\n" + m.statusBar.View()
+		if m.chatPicker != nil {
+			content = overlayCenter(dimBackground(content), m.chatPicker.View(), m.width, m.height)
+		}
 		if m.searchModel != nil {
 			content = overlayCenter(dimBackground(content), m.searchModel.View(), m.width, m.height)
 		}

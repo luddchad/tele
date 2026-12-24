@@ -70,6 +70,9 @@ func runWindow(o options, themeCheck, themeDump optionalArg) error {
 		trace:         o.trace,
 		themeWarnings: themes.Warnings,
 		reached:       reached,
+		only:          o.only,
+		pick:          o.pick,
+		showAll:       o.showAll,
 	}
 	if isHost {
 		return r.host()

@@ -48,6 +48,9 @@ type run struct {
 	trace         bool
 	themeWarnings []string
 	reached       hosting.Reached
+	only          []string
+	pick          bool
+	showAll       bool
 }
 
 // hello is what this process says of itself on the endpoint, as a client and
@@ -246,6 +249,9 @@ func (r run) runClient(att *dial.Attachment, role app.ClientConfig) error {
 	role.ThemeWarnings = r.themeWarnings
 	role.LogPath = r.logPath
 	role.Verbose = r.verbose
+	role.OnlyQueries = r.only
+	role.PickOnStart = r.pick
+	role.ShowAll = r.showAll
 	if err := app.NewClient(role).Run(); err != nil {
 		return fmt.Errorf("error: %w", err)
 	}

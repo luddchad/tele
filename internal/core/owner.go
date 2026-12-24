@@ -41,7 +41,9 @@ type Owner struct {
 	state    *state.State
 	client   Connection
 	notifier Notifier
-	authFlow *internaltg.AuthFlow
+	// notifyFilter optionally suppresses desktop notifications for hidden chats.
+	notifyFilter func(int64) bool
+	authFlow     *internaltg.AuthFlow
 
 	events <-chan store.Event
 	// clients are the attached clients, each with its own subscriptions and
@@ -212,6 +214,10 @@ func (o *Owner) SetConfig(cfg *config.Config) {
 // SetOnAuth registers a callback fired once the account is known, so a client
 // can record the self identity. Set before Start.
 func (o *Owner) SetOnAuth(fn func(userID int64, username string)) { o.onAuthFn = fn }
+
+// SetNotifyFilter registers a predicate that decides whether desktop
+// notifications may fire for chatID. Set before Start.
+func (o *Owner) SetNotifyFilter(fn func(int64) bool) { o.notifyFilter = fn }
 
 func (o *Owner) onAuth(self domain.User) {
 	o.selfName.Store(&self.Username)

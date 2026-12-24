@@ -77,12 +77,29 @@ type ChatListContents struct {
 func BuildChatList(r Reader, w ChatListWindow) ChatListContents {
 	all := r.Chats()
 	filters := r.FolderFilters()
-	filtered := filterChats(all, w.Folder, filters)
+	var filtered []domain.Chat
+	var fc FolderCounts
+	if len(w.AllowedChatIDs) > 0 {
+		allowed := make(map[int64]struct{}, len(w.AllowedChatIDs))
+		for _, id := range w.AllowedChatIDs {
+			allowed[id] = struct{}{}
+		}
+		filtered = make([]domain.Chat, 0, len(allowed))
+		for _, c := range all {
+			if _, ok := allowed[c.ID]; ok {
+				filtered = append(filtered, c)
+			}
+		}
+		fc = FolderCounts{Unread: make(map[int]int)}
+	} else {
+		filtered = filterChats(all, w.Folder, filters)
+		fc = folderCounts(r, all, filters)
+	}
 
 	out := ChatListContents{
 		Offset:  w.Offset,
 		Total:   len(filtered),
-		Folders: folderCounts(r, all, filters),
+		Folders: fc,
 	}
 
 	start := w.Offset

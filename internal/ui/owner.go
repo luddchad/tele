@@ -35,9 +35,10 @@ func (m *RootModel) subscribeChatList() {
 	}
 	offset, limit, _ := m.chatList.WindowRequest()
 	m.chatListSub = m.owner.Subscribe(project.ChatListWindow{
-		Folder: m.activeFolder,
-		Offset: offset,
-		Limit:  limit,
+		Folder:         m.activeFolder,
+		Offset:         offset,
+		Limit:          limit,
+		AllowedChatIDs: m.allowedChats,
 	})
 }
 
@@ -53,8 +54,9 @@ func (m *RootModel) syncChatListWindow() {
 		return
 	}
 	m.owner.MoveWindow(m.chatListSub, project.ChatListWindow{
-		Folder: m.activeFolder,
-		Offset: offset,
-		Limit:  limit,
+		Folder:         m.activeFolder,
+		Offset:         offset,
+		Limit:          limit,
+		AllowedChatIDs: m.allowedChats,
 	})
 }

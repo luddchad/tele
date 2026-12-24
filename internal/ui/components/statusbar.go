@@ -252,6 +252,7 @@ func (sb *StatusBar) profile() []footerItem {
 		return []footerItem{
 			{kind: fiNav, ctx: keys.ContextFolders, down: keys.ActionDown, up: keys.ActionUp},
 			{kind: fiSingle, ctx: keys.ContextFolders, action: keys.ActionConfirm},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
 	case sb.activePane == "chat" && sb.mode == keys.ModeVisual:
@@ -278,6 +279,8 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionAttach},
 			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionOpenInViewer},
 			{kind: fiSingle, ctx: keys.ContextChat, action: keys.ActionCopyMessage},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
 	case sb.activePane == "chatlist":
@@ -285,6 +288,8 @@ func (sb *StatusBar) profile() []footerItem {
 			{kind: fiNav, ctx: keys.ContextChatList, down: keys.ActionDown, up: keys.ActionUp},
 			{kind: fiSingle, ctx: keys.ContextChatList, action: keys.ActionConfirm},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionChatSearch},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionToggleSidebar},
+			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionPickChats},
 			{kind: fiSingle, ctx: keys.ContextGlobal, action: keys.ActionQuit},
 		}
 	}

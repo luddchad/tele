@@ -23,7 +23,7 @@ import (
 // commit reads them.
 func TestWindows_EachCrossesUnderItsName(t *testing.T) {
 	cases := map[string]project.Window{
-		"chat_list":  project.ChatListWindow{Folder: 3, Offset: 20, Limit: 40},
+		"chat_list":  project.ChatListWindow{Folder: 3, Offset: 20, Limit: 40, AllowedChatIDs: []int64{10, -1002}},
 		"topic_list": project.TopicListWindow{ChatID: -1001, Offset: 5, Limit: 10},
 		"history": project.HistoryWindow{
 			ChatID: -1001, TopicID: 7,

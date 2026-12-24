@@ -23,6 +23,8 @@ const (
 	ActionFocusFolders  Action = "focus_folders"
 	ActionFocusPrev     Action = "focus_prev"
 	ActionFocusNext     Action = "focus_next"
+	ActionToggleSidebar Action = "toggle_sidebar"
+	ActionPickChats     Action = "pick_chats"
 	ActionQuit          Action = "quit"
 	ActionDismissToast  Action = "dismiss_toast"
 	ActionShowHelp      Action = "show_help"
@@ -61,6 +63,8 @@ func DefaultKeyMap() KeyMap {
 			"l":      ActionFocusNext,
 			"left":   ActionFocusPrev,
 			"right":  ActionFocusNext,
+			"z":      ActionToggleSidebar,
+			"ctrl+f": ActionPickChats,
 			"ctrl+c": ActionQuit,
 			"ctrl+q": ActionQuit,
 			"q":      ActionQuit,

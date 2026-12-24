@@ -84,6 +84,15 @@ func (m RootModel) handleMessageSearchRequest(req screens.MessageSearchRequest) 
 // handleMessageSearchAnswer hands the answer to the window that asked, and
 // tells a failure as a toast; a cancelled question is no failure.
 func (m RootModel) handleMessageSearchAnswer(a messageSearchAnswer) (RootModel, tea.Cmd) {
+	if m.hasAllowedFilter() && len(a.res.Page.Found) > 0 {
+		filtered := a.res.Page.Found[:0]
+		for _, hit := range a.res.Page.Found {
+			if m.isChatAllowed(hit.Message.ChatID) {
+				filtered = append(filtered, hit)
+			}
+		}
+		a.res.Page.Found = filtered
+	}
 	a.to.Update(a.res)
 	if a.res.Err == nil {
 		return m, nil

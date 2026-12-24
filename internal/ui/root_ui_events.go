@@ -56,21 +56,7 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 				w.SetSize(msg.Width, msg.Height)
 			}
 		}
-		lay := computeLayout(msg.Width, msg.Height, m.chat.ComposerHeight(),
-			m.folderBar != nil && m.folderBar.HasFolders())
-		if lay.hasFolders {
-			m.folderBar.SetSize(lay.folders.Width, lay.folders.Height)
-		}
-		m.chatList.SetSize(lay.chatList.Width, lay.chatList.Height)
-		if m.forum != nil {
-			m.forum.SetSize(lay.chatList.Width, lay.chatList.Height)
-			m.syncTopicListWindow()
-		}
-		// A taller pane shows more rows, so it needs a wider window.
-		m.syncChatListWindow()
-		// The chat pane owns both the message list and the composer, so it is
-		// sized to the full pane content height (messages + composer).
-		m.chat.SetSize(lay.messages.Width, lay.messages.Height+lay.composer.Height)
+		m.applyLayout()
 		// An open profile re-wraps its bio to the new width instead of stamping
 		// the one it opened at.
 		var avatarCmd tea.Cmd
@@ -86,6 +72,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		}
 		if m.confirmQuit != nil {
 			m.confirmQuit.SetSize(msg.Width, msg.Height)
+		}
+		if m.chatPicker != nil {
+			m.chatPicker.SetSize(msg.Width, msg.Height)
 		}
 		return m, tea.Batch(avatarCmd, m.retransmitOnColsChange())
 
@@ -117,12 +106,27 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		m.screen = ScreenMain
 		m.statusBar.SetVerbose(m.verbose)
 		m.statusBar.SetActivePane("chatlist")
-		// The chat list is a window onto the account, and this is the moment it
-		// first has a size to ask for one.
-		m.subscribeChatList()
+		var cmds []tea.Cmd
+		if len(m.pendingOnlyQueries) > 0 {
+			cmds = append(cmds, m.resolveOnlyChatsCmd())
+		} else {
+			// The chat list is a window onto the account, and this is the moment it
+			// first has a size to ask for one.
+			m.subscribeChatList()
+			if len(m.allowedChats) == 1 {
+				m.autoOpenSingleAllowed = true
+			}
+		}
+		if m.openPickerOnStart {
+			m.openPickerOnStart = false
+			var pcmd tea.Cmd
+			m, pcmd = m.openChatPicker()
+			cmds = append(cmds, pcmd)
+		}
 		// The spinner loop is (re)started by ensureAnimationTicks when an actual
 		// spinner is active (e.g. chats still loading); no unconditional start.
-		return m, m.noticeAfterLoginCmd()
+		cmds = append(cmds, m.noticeAfterLoginCmd())
+		return m, tea.Batch(cmds...)
 
 	case screens.CloseSearchMsg:
 		m.searchModel = nil
@@ -278,6 +282,11 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		}
 		if m.screen != ScreenMain {
 			return m, nil
+		}
+		if m.chatPicker != nil {
+			newPicker, cmd := m.chatPicker.Update(msg)
+			m.chatPicker = newPicker
+			return m, cmd
 		}
 		if m.searchModel != nil {
 			newSearch, cmd := m.searchModel.Update(msg)

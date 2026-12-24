@@ -34,11 +34,29 @@ func (m RootModel) globalAction(action keys.Action) (tea.Model, tea.Cmd, bool) {
 		next, cmd := m.focusNext()
 		return next, cmd, true
 	case keys.ActionFocusFolders:
-		if m.folderBar != nil && m.folderBar.HasFolders() {
+		if m.hasVisibleFolders() {
 			next, cmd := m.focusPane(FocusFolders)
 			return next, cmd, true
 		}
 		return m, nil, true
+	case keys.ActionPickChats:
+		next, cmd := m.openChatPicker()
+		return next, cmd, true
+	case keys.ActionToggleSidebar:
+		m.sidebarHidden = !m.sidebarHidden
+		var cmds []tea.Cmd
+		if m.sidebarHidden && m.focus != FocusChat {
+			next, fcmd := m.focusPane(FocusChat)
+			m = next.(RootModel)
+			if fcmd != nil {
+				cmds = append(cmds, fcmd)
+			}
+		}
+		m.applyLayout()
+		if rcmd := m.retransmitOnColsChange(); rcmd != nil {
+			cmds = append(cmds, rcmd)
+		}
+		return m, tea.Batch(cmds...), true
 	case keys.ActionQuit:
 		// The window holding the host takes the others with it, so with any
 		// attached it asks whatever confirm_quit says (#208).
@@ -181,6 +199,15 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// While the video modal is open it owns all keys.
 	if m.videoPlayer != nil {
 		return m.handleVideoPlayerKey(keyStr)
+	}
+
+	if m.chatPicker != nil {
+		if keyStr == "ctrl+v" {
+			return m, readClipboardCmd()
+		}
+		newPicker, cmd := m.chatPicker.Update(msg)
+		m.chatPicker = newPicker
+		return m, cmd
 	}
 
 	if m.searchModel != nil {

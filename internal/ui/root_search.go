@@ -12,6 +12,12 @@ func (m RootModel) handleSearchUsers(req screens.SearchUsersRequest) (RootModel,
 	if m.owner == nil {
 		return m, nil
 	}
+	if m.hasAllowedFilter() {
+		query, serial := req.Query, req.Serial
+		return m, func() tea.Msg {
+			return screens.SearchUsersResult{Query: query, Serial: serial}
+		}
+	}
 	ctx, owner := m.ctx, m.owner
 	query, serial := req.Query, req.Serial
 	const limit = 10

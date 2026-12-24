@@ -27,6 +27,9 @@ type options struct {
 	cfgPath string
 	verbose bool
 	trace   bool
+	only    []string
+	pick    bool
+	showAll bool
 }
 
 func main() {
@@ -47,6 +50,8 @@ func newRootCmd() *cobra.Command {
 	var o options
 	var themeCheck, themeDump optionalArg
 	var printVersion bool
+	var pickOnStart, showAll bool
+	var only []string
 	root := &cobra.Command{
 		Use:           appName,
 		Short:         "A terminal Telegram client",
@@ -58,6 +63,9 @@ func newRootCmd() *cobra.Command {
 				fmt.Println(version.Version)
 				return nil
 			}
+			o.only = only
+			o.pick = pickOnStart
+			o.showAll = showAll
 			return runWindow(o, themeCheck, themeDump)
 		},
 	}
@@ -80,6 +88,9 @@ func newRootCmd() *cobra.Command {
 	// the homebrew-core formula test runs it.
 	f.BoolVar(&printVersion, "version", false, "print version and exit")
 	_ = f.MarkHidden("version")
+	f.StringSliceVar(&only, "only", nil, "show only chats matching these names, @usernames, or IDs (hides all others)")
+	f.BoolVar(&pickOnStart, "pick", false, "open the visible-chat picker on startup")
+	f.BoolVar(&showAll, "all", false, "clear any saved visible-chat filter and show all chats")
 	f.Var(&themeCheck, "theme-check", "print which theme each slot resolved to and where its tokens came from, then exit; give a theme name to inspect one")
 	f.Lookup("theme-check").NoOptDefVal = bareArg
 	f.Var(&themeDump, "theme-dump", "print a slot's theme (dark or light) as a complete theme file, then exit; give a theme name to dump one")

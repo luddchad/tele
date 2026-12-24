@@ -9,6 +9,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/core/project"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
+	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 )
 
 // handleDelta renders one projection delta. It performs no mutation and reads no
@@ -36,6 +37,17 @@ func (m RootModel) handleChatListDelta(d *project.ChatListDelta) (RootModel, tea
 	case project.ChatListReset:
 		m.chatList.SetWindow(d.Offset, d.Total, d.Rows)
 		m.chatList.SetActive(m.currentChatID)
+		if m.autoOpenSingleAllowed && len(m.allowedChats) == 1 && m.currentChatID == 0 {
+			want := m.allowedChats[0]
+			for _, r := range d.Rows {
+				if r.ID == want {
+					m.autoOpenSingleAllowed = false
+					m.chatList.SetActiveByID(r.ID)
+					open := screens.OpenChatMsg{ChatID: r.ID, Title: r.Title, IsForum: r.IsForum}
+					return m, func() tea.Msg { return open }
+				}
+			}
+		}
 
 	case project.ChatListRow:
 		m.chatList.SetRow(d.Row)
@@ -64,15 +76,7 @@ func (m RootModel) handleChatListDelta(d *project.ChatListDelta) (RootModel, tea
 // around it. The folders travel with the chat list (#309).
 func (m *RootModel) setFolders(filters []domain.FolderFilter) tea.Cmd {
 	m.folderBar.SetFolders(filters)
-	if m.width > 0 && m.height > 0 {
-		lay := computeLayout(m.width, m.height, m.chat.ComposerHeight(),
-			m.folderBar.HasFolders())
-		if lay.hasFolders {
-			m.folderBar.SetSize(lay.folders.Width, lay.folders.Height)
-		}
-		m.chatList.SetSize(lay.chatList.Width, lay.chatList.Height)
-		m.chat.SetSize(lay.messages.Width, lay.messages.Height+lay.composer.Height)
-	}
+	m.applyLayout()
 	return m.retransmitOnColsChange()
 }
 
@@ -80,6 +84,9 @@ func (m *RootModel) setFolders(filters []domain.FolderFilter) tea.Cmd {
 // chat moving to the top (#39). It says nothing about whether the user should be
 // interrupted — that arrives separately, as a Notification.
 func (m RootModel) handleIncoming(in core.Incoming) (RootModel, tea.Cmd) {
+	if !m.isChatAllowed(in.ChatID) {
+		return m, nil
+	}
 	m.chatList.HighlightChat(in.ChatID)
 	if m.forum != nil && m.forum.ChatID() == in.ChatID && in.TopicID != 0 {
 		m.forum.HighlightTopic(in.TopicID)
@@ -92,6 +99,9 @@ func (m RootModel) handleIncoming(in core.Incoming) (RootModel, tea.Cmd) {
 // condition here on purpose: judging it a second time is the defect this
 // replaced (#192).
 func (m RootModel) handleNotification(n core.Notification) (RootModel, tea.Cmd) {
+	if !m.isChatAllowed(n.ChatID) {
+		return m, nil
+	}
 	return m, m.showInAppNotify(n)
 }
 

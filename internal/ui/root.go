@@ -45,10 +45,19 @@ const borderSize = 1
 
 type RootModel struct {
 	ctx       context.Context
-	screen    Screen
-	focus     Focus
-	width     int
-	height    int
+	screen        Screen
+	focus         Focus
+	sidebarHidden bool
+	width         int
+	height        int
+	// Chat visibility filter state.
+	chatPicker            *screens.ChatPickerModel
+	allowedChats          []int64
+	allowedChatSet        map[int64]bool
+	visibleChatsStateDir  string
+	pendingOnlyQueries    []string
+	openPickerOnStart     bool
+	autoOpenSingleAllowed bool
 	chatList  *screens.ChatListModel
 	chat      *screens.ChatModel
 	login     screens.LoginModel
@@ -680,6 +689,15 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleMessageSearchJump(msg)
 	case searchChatsMsg:
 		return m.handleSearchChats(msg)
+	case pickerChatsMsg:
+		return m.handlePickerChats(msg)
+	case resolveOnlyChatsMsg:
+		return m.handleResolveOnlyChats(msg)
+	case screens.ApplyVisibleChatsMsg:
+		return m.applyVisibleChats(msg.ChatIDs, true)
+	case screens.CloseChatPickerMsg:
+		m.chatPicker = nil
+		return m, nil
 	case chatMenuFoldersMsg:
 		return m.handleChatMenuFolders(msg)
 	case forwardDoneMsg:

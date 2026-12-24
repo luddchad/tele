@@ -28,6 +28,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/ui/keys"
 	"github.com/sorokin-vladimir/tele/internal/ui/media"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
+	"github.com/sorokin-vladimir/tele/internal/visiblechats"
 )
 
 // Attachment is a client's link to its host: the owner's surface, the stream
@@ -61,6 +62,9 @@ type ClientConfig struct {
 	ThemeWarnings []string
 	LogPath       string
 	Verbose       bool
+	OnlyQueries   []string
+	PickOnStart   bool
+	ShowAll       bool
 }
 
 // Client draws the account its host is running, one account after another,
@@ -177,6 +181,19 @@ func (c *Client) buildRoot(ctx context.Context, first bool) ui.RootModel {
 		WithLogger(c.c.Log).WithConfigReload(c.reloadOwn).WithHostReload(hostReload(c.c.Attachment)).
 		WithSettingsStore(NewWindowSettings(c.c.Store, c.c.Attachment)).WithLogPath(c.c.LogPath).
 		WithOtherWindows(c.c.OtherWindows)
+	switch {
+	case c.c.ShowAll:
+		_ = visiblechats.Save(c.c.StateDir, nil)
+		root = root.WithVisibleChats(c.c.StateDir, nil)
+	case len(c.c.OnlyQueries) > 0:
+		root = root.WithVisibleChats(c.c.StateDir, nil).WithOnlyQueries(c.c.OnlyQueries)
+	default:
+		ids, _ := visiblechats.Load(c.c.StateDir)
+		root = root.WithVisibleChats(c.c.StateDir, ids)
+	}
+	if c.c.PickOnStart && first {
+		root = root.WithOpenPickerOnStart(true)
+	}
 	root.SetLoginModel(screens.NewLoginModel())
 	root.SetTmpDir(c.nextScreenDir())
 	if first {
