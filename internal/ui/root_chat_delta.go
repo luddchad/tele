@@ -46,12 +46,17 @@ func (m *RootModel) subscribeChat(h domain.HistoryKey) {
 	m.chatSub = m.owner.Subscribe(m.chatWindow)
 }
 
+const maxChatWindow = 1000
+
 // widenChatWindow asks for another page above the current window. It replaces
 // the whole window rather than describing an increment, so repeating it is
 // harmless and equivalent to resubscribing.
 func (m *RootModel) widenChatWindow() {
 	w := m.chatWindow
-	w.Before += m.historyLimit
+	if w.Before >= maxChatWindow {
+		return
+	}
+	w.Before = min(w.Before+m.historyLimit, maxChatWindow)
 	m.moveChatWindow(w)
 }
 
@@ -59,7 +64,10 @@ func (m *RootModel) widenChatWindow() {
 // window whose run does not end at the tail.
 func (m *RootModel) widenChatWindowDown() {
 	w := m.chatWindow
-	w.After += m.historyLimit
+	if w.After >= maxChatWindow {
+		return
+	}
+	w.After = min(w.After+m.historyLimit, maxChatWindow)
 	m.moveChatWindow(w)
 }
 

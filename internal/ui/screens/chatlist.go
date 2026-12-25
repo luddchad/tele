@@ -143,10 +143,18 @@ type ChatListModel struct {
 	rowList[project.ChatRow]
 	width   int
 	spinner components.Spinner
+	loaded  bool
 }
 
 func NewChatListModel() *ChatListModel {
 	return &ChatListModel{rowList: rowList[project.ChatRow]{idOf: func(r project.ChatRow) int64 { return r.ID }}}
+}
+
+// SetWindow replaces the current chat window and marks the list as having
+// received a response from the owner, so an empty folder does not spin forever.
+func (m *ChatListModel) SetWindow(offset, total int, rows []project.ChatRow) {
+	m.loaded = true
+	m.rowList.SetWindow(offset, total, rows)
 }
 
 // TickSpinner advances the spinner frame. Called by root on SpinnerTickMsg.
@@ -155,7 +163,7 @@ func (m *ChatListModel) TickSpinner() { m.spinner.Tick() }
 // IsLoadingChats reports whether the chat list is still showing its
 // "Loading chats..." spinner (no chats received yet), matching View. Drives the
 // spinner tick loop (issue #147).
-func (m *ChatListModel) IsLoadingChats() bool { return m.total == 0 }
+func (m *ChatListModel) IsLoadingChats() bool { return !m.loaded && m.total == 0 }
 
 // HighlightChat starts a fade highlight on the chat-list row for the given id.
 func (m *ChatListModel) HighlightChat(id int64) { m.highlight(id) }

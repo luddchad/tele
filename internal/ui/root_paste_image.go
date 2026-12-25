@@ -9,8 +9,9 @@ import (
 // clipboardImagePastedMsg reports a file-manager paste, clipboard image, or
 // clipboard extraction failure. Plain text continues to use tea.PasteMsg.
 type clipboardImagePastedMsg struct {
-	paths []string
-	err   error
+	paths  []string
+	isTemp bool
+	err    error
 }
 
 // readClipboardForComposerCmd runs off the update loop. It checks copied files
@@ -27,7 +28,7 @@ func readClipboardForComposerCmd(tmpDir string) tea.Cmd {
 		data, ext, imageErr := clipImageReader.ReadImage()
 		if len(data) > 0 {
 			path, werr := writeTempMediaFile(data, tmpDir, ext)
-			return clipboardImagePastedMsg{paths: []string{path}, err: werr}
+			return clipboardImagePastedMsg{paths: []string{path}, isTemp: werr == nil, err: werr}
 		}
 		if fileErr != nil {
 			return clipboardImagePastedMsg{err: fileErr}
@@ -51,6 +52,9 @@ func (m RootModel) handleClipboardImagePasted(msg clipboardImagePastedMsg) (Root
 		return m, tea.Batch(toast, readClipboardCmd())
 	}
 	if len(msg.paths) > 0 {
+		if msg.isTemp {
+			return m.stageTempAttachmentFromPaths(msg.paths)
+		}
 		return m.stageAttachmentsFromPaths(msg.paths)
 	}
 	return m, nil

@@ -156,6 +156,7 @@ func (m RootModel) handleBannedKey(msg tea.KeyPressMsg) (RootModel, tea.Cmd, boo
 
 // routeLoginError hands the finished text to the login model as its error step.
 func (m RootModel) routeLoginError(text string) (RootModel, tea.Cmd) {
+	m.logo.SetState(components.LogoStateStatic)
 	newLogin, cmd := m.login.Update(screens.AuthErrorMsg{Text: text})
 	m.login = newLogin.(screens.LoginModel)
 	return m, cmd

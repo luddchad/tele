@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,7 +28,7 @@ func TestParseDarwinClipboardFilePaths_RejectsNUL(t *testing.T) {
 }
 
 func TestOsascriptFileListCmdArgv(t *testing.T) {
-	cmd := osascriptFileListCmd()
+	cmd := osascriptFileListCmd(context.Background())
 	assert.Equal(t, "osascript", cmd.Args[0])
 	assert.Equal(t, "-l", cmd.Args[1])
 	assert.Equal(t, "JavaScript", cmd.Args[2])

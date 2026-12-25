@@ -23,7 +23,7 @@ func TestNotices_KeysAreSwallowedUntilCountdownEnds(t *testing.T) {
 	m := RootModel{}.WithNotices(testNotices(), seen)
 
 	require.True(t, m.noticeActive())
-	m, handled := m.handleNoticeKey()
+	m, _, handled := m.handleNoticeKey()
 	assert.True(t, handled, "key must be swallowed while the countdown runs")
 	assert.True(t, m.noticeActive(), "notice must stay up")
 	assert.False(t, seen.IsSeen("first"))
@@ -37,7 +37,7 @@ func TestNotices_DismissAfterCountdownAdvancesQueue(t *testing.T) {
 	m = m.noticeTick()
 	assert.Equal(t, 0, m.noticeRemaining())
 
-	m, handled := m.handleNoticeKey()
+	m, _, handled := m.handleNoticeKey()
 	assert.True(t, handled)
 	assert.True(t, seen.IsSeen("first"), "a dismissed notice is marked seen")
 	require.True(t, m.noticeActive(), "the second notice follows")
@@ -50,7 +50,7 @@ func TestNotices_QueueEndsAfterLastDismissal(t *testing.T) {
 
 	m = m.noticeTick()
 	m = m.noticeTick()
-	m, _ = m.handleNoticeKey()
+	m, _, _ = m.handleNoticeKey()
 
 	assert.False(t, m.noticeActive())
 	assert.True(t, seen.IsSeen("first"))
@@ -70,7 +70,7 @@ func TestNotices_InactiveWhenNothingPending(t *testing.T) {
 	m := RootModel{}.WithNotices(nil, notices.NewMemorySeen())
 	assert.False(t, m.noticeActive())
 
-	_, handled := m.handleNoticeKey()
+	_, _, handled := m.handleNoticeKey()
 	assert.False(t, handled, "with no notice, keys pass through untouched")
 }
 

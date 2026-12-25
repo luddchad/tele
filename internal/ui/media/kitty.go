@@ -167,6 +167,28 @@ func (s *KittyStore) Untransmit(photoID int64) {
 	delete(s.backCols, photoID)
 }
 
+// Forget removes all state and image-id mappings for photoID so long-running
+// sessions do not retain entries for evicted or closed placements.
+func (s *KittyStore) Forget(photoID int64) {
+	delete(s.idByPhoto, photoID)
+	delete(s.backByPhoto, photoID)
+	delete(s.colsByPhoto, photoID)
+	delete(s.backCols, photoID)
+}
+
+// DeleteAllSeq returns delete-by-id sequences for every assigned front and back
+// Kitty image id in the store (used on account switch, host loss, and exit).
+func (s *KittyStore) DeleteAllSeq() string {
+	var b strings.Builder
+	for _, id := range s.idByPhoto {
+		b.WriteString(DeleteSeq(id))
+	}
+	for _, id := range s.backByPhoto {
+		b.WriteString(DeleteSeq(id))
+	}
+	return b.String()
+}
+
 // DeleteSeq returns the Kitty sequence that deletes a single image by id and
 // frees its data (a=d, d=I), quietly. Used to evict off-screen placements so the
 // terminal stays under its image-resource limit.

@@ -3,10 +3,12 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // newOSClipboardImageReader returns the Wayland/X11-backed reader on Linux and
@@ -24,22 +26,24 @@ type unixClipboardImageReader struct{}
 const pngMIME = "image/png"
 
 // wlPasteListCmd lists the MIME types currently offered on the Wayland clipboard.
-func wlPasteListCmd() *exec.Cmd { return exec.Command("wl-paste", "--list-types") }
+func wlPasteListCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "wl-paste", "--list-types")
+}
 
 // wlPasteExtractCmd reads the clipboard image as PNG. --no-newline is required so
 // wl-paste does not append a trailing byte to the binary output.
-func wlPasteExtractCmd() *exec.Cmd {
-	return exec.Command("wl-paste", "--no-newline", "--type", pngMIME)
+func wlPasteExtractCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", pngMIME)
 }
 
 // xclipTargetsCmd lists the targets (MIME types) on the X11 clipboard selection.
-func xclipTargetsCmd() *exec.Cmd {
-	return exec.Command("xclip", "-selection", "clipboard", "-t", "TARGETS", "-o")
+func xclipTargetsCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-t", "TARGETS", "-o")
 }
 
 // xclipExtractCmd reads the clipboard image as PNG from the X11 selection.
-func xclipExtractCmd() *exec.Cmd {
-	return exec.Command("xclip", "-selection", "clipboard", "-t", pngMIME, "-o")
+func xclipExtractCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-t", pngMIME, "-o")
 }
 
 // clipboardTypesHavePNG reports whether a newline-separated MIME/target list
@@ -54,13 +58,15 @@ func clipboardTypesHavePNG(list string) bool {
 }
 
 func (unixClipboardImageReader) ReadImage() ([]byte, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	// Prefer Wayland: on a Wayland session DISPLAY may also be set (XWayland), so
 	// WAYLAND_DISPLAY takes precedence.
 	if os.Getenv("WAYLAND_DISPLAY") != "" {
-		return readClipboardImagePNG(wlPasteListCmd(), wlPasteExtractCmd())
+		return readClipboardImagePNG(wlPasteListCmd(ctx), wlPasteExtractCmd(ctx))
 	}
 	if os.Getenv("DISPLAY") != "" {
-		return readClipboardImagePNG(xclipTargetsCmd(), xclipExtractCmd())
+		return readClipboardImagePNG(xclipTargetsCmd(ctx), xclipExtractCmd(ctx))
 	}
 	return nil, "", nil // no graphical session -> no reader
 }

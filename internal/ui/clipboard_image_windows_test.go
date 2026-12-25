@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"os/exec"
 	"testing"
@@ -28,7 +29,7 @@ func TestClipboardPowershellScript_EscapesSingleQuote(t *testing.T) {
 }
 
 func TestPowershellClipboardCmd_Args(t *testing.T) {
-	cmd := powershellClipboardCmd(`C:\Temp\clip.png`)
+	cmd := powershellClipboardCmd(context.Background(), `C:\Temp\clip.png`)
 	assert.Equal(t, "powershell", cmd.Args[0])
 	assert.Equal(t, []string{"-NoProfile", "-NonInteractive", "-STA", "-Command"}, cmd.Args[1:5])
 	assert.Equal(t, clipboardPowershellScript(`C:\Temp\clip.png`), cmd.Args[5])

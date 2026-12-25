@@ -38,18 +38,20 @@ func (m *RootModel) cancelExternalVideo() {
 }
 
 func (m RootModel) startVideoExternal(msgID int, label string) (RootModel, tea.Cmd) {
-	m = m.closeVideoPlayer()
+	var closeCmd tea.Cmd
+	m, closeCmd = m.closeVideoPlayer()
 	m.cancelExternalVideo()
 	player := streamPlayer(runtime.GOOS, exec.LookPath)
 	if player == "" {
-		return m.startDocumentOpen(msgID, label)
+		next, cmd := m.startDocumentOpen(msgID, label)
+		return next, tea.Batch(closeCmd, cmd)
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.externalVideoCancel = cancel
 	serial := m.statusBar.StartTransfer("Opening video…")
 	o, chatID, tmpDir, ql := m.owner, m.currentChatID, m.tmpDir, m.quickLookViewer()
 	seq := playbackSequence.Add(1)
-	return m, func() tea.Msg {
+	startCmd := func() tea.Msg {
 		stream, release, err := openPlaybackStream(ctx, o, chatID, msgID, seq)
 		if err != nil {
 			return openDocumentCmd(ctx, o, chatID, msgID, tmpDir, serial, ql)()
@@ -64,6 +66,7 @@ func (m RootModel) startVideoExternal(msgID int, label string) (RootModel, tea.C
 		go func() { err := cmd.Wait(); release(); done <- err }()
 		return externalVideoStartedMsg{serial: serial, done: done, ctx: ctx, release: release, chatID: chatID, msgID: msgID}
 	}
+	return m, tea.Batch(closeCmd, startCmd)
 }
 
 func (m RootModel) handleExternalVideoStarted(msg externalVideoStartedMsg) (RootModel, tea.Cmd) {

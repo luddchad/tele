@@ -21,7 +21,8 @@ func (m RootModel) openChatInfo(chatID int64, title string, canOpen bool) (RootM
 	}
 	m.contextMenu = nil
 	m.chatMenu = nil
-	m.profile = nil
+	var profileCmd tea.Cmd
+	m, profileCmd = m.closeProfile()
 
 	seed := domain.ChatInfo{ChatID: chatID, Title: title}
 	if row, ok := m.chatList.CursorChat(); ok && row.ID == chatID {
@@ -32,10 +33,11 @@ func (m RootModel) openChatInfo(chatID int64, title string, canOpen bool) (RootM
 	m.chatInfo = components.NewChatInfo(seed, canOpen, m.width, m.height)
 	m.chatInfoAsk++
 	ask, ctx, owner := m.chatInfoAsk, m.ctx, m.owner
-	return m, func() tea.Msg {
+	loadCmd := func() tea.Msg {
 		info, err := owner.GetChatInfo(ctx, chatID)
 		return chatInfoLoadedMsg{ask: ask, chatID: chatID, info: info, err: err}
 	}
+	return m, tea.Batch(profileCmd, loadCmd)
 }
 
 func (m RootModel) handleChatInfoLoaded(msg chatInfoLoadedMsg) (RootModel, tea.Cmd) {

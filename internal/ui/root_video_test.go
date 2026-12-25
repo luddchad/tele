@@ -82,6 +82,6 @@ func TestVideoLoadingSpinnerGlyph(t *testing.T) {
 func TestCloseVideoPlayer_Clears(t *testing.T) {
 	m := NewRootModel(false)
 	m.videoPlayer = &videoPlayer{docID: 5}
-	m = m.closeVideoPlayer()
+	m, _ = m.closeVideoPlayer()
 	assert.Nil(t, m.videoPlayer, "closing clears the overlay")
 }

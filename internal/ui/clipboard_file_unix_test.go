@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,6 +37,7 @@ func TestParseClipboardFileListRejectsMalformedURI(t *testing.T) {
 }
 
 func TestClipboardFileArgvBuilders(t *testing.T) {
-	assert.Equal(t, []string{"wl-paste", "--no-newline", "--type", "text/uri-list"}, wlPasteFileExtractCmd(fileURIListMIME).Args)
-	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "text/uri-list", "-o"}, xclipFileExtractCmd(fileURIListMIME).Args)
+	ctx := context.Background()
+	assert.Equal(t, []string{"wl-paste", "--no-newline", "--type", "text/uri-list"}, wlPasteFileExtractCmd(ctx, fileURIListMIME).Args)
+	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "text/uri-list", "-o"}, xclipFileExtractCmd(ctx, fileURIListMIME).Args)
 }

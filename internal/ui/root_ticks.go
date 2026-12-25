@@ -9,7 +9,7 @@ import (
 // logo loop runs only while one of these is visible (issue #147).
 func (m *RootModel) logoShouldTick() bool {
 	if m.screen == ScreenLogin {
-		return true
+		return m.logo.Animating()
 	}
 	return m.screen == ScreenMain && m.chat.ShowingLogo()
 }

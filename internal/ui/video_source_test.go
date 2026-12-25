@@ -104,7 +104,7 @@ func TestVideoSwitchAndStaleResponse(t *testing.T) {
 	m, _ = m.openVideoModal(domain.DocumentRef{ID: 7}, 5, 1, "sender")
 	require.ErrorIs(t, newPlayer.ctx.Err(), context.Canceled)
 	require.Greater(t, m.videoPlayer.streamSeq, newPlayer.streamSeq, "sequence is reserved before an asynchronous command can run late")
-	m = m.closeVideoPlayer()
+	m, _ = m.closeVideoPlayer()
 }
 
 // A real ffmpeg decode through the UI's command/message path. No rendering
@@ -193,7 +193,7 @@ func TestVideoModalProgressiveSource(t *testing.T) {
 	m, _ = m.handleVideoTick(videoTickMsg{gen: m.videoPlayer.gen})
 	require.NotNil(t, m.videoPlayer.frame)
 	source := m.videoPlayer.source
-	m = m.closeVideoPlayer()
+	m, _ = m.closeVideoPlayer()
 	require.Nil(t, m.videoPlayer)
 	require.NoError(t, source.Close())
 	select {

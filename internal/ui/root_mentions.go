@@ -7,6 +7,8 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 )
 
+const mentionMembersCap = 16
+
 // participantsLoadedMsg carries the fetched mention candidates for a chat.
 type participantsLoadedMsg struct {
 	chatID  int64
@@ -31,6 +33,7 @@ func (m *RootModel) syncMentionPopup() tea.Cmd {
 	}
 	chatID := m.currentChatID
 	if members, ok := m.mentionMembers[chatID]; ok {
+		m.mentionMembersOrder = touchID(m.mentionMembersOrder, chatID)
 		m.mentionPopup.SetLoading(false)
 		m.mentionPopup.SetMembers(members)
 		m.mentionPopup.Filter(q)
@@ -59,6 +62,15 @@ func (m RootModel) handleParticipantsLoaded(msg participantsLoadedMsg) (RootMode
 		m.mentionMembers = map[int64][]domain.ChatMember{}
 	}
 	m.mentionMembers[msg.chatID] = msg.members
+	m.mentionMembersOrder = touchID(m.mentionMembersOrder, msg.chatID)
+	for len(m.mentionMembers) > mentionMembersCap && len(m.mentionMembersOrder) > 0 {
+		oldest := m.mentionMembersOrder[0]
+		m.mentionMembersOrder = m.mentionMembersOrder[1:]
+		if oldest == msg.chatID {
+			continue
+		}
+		delete(m.mentionMembers, oldest)
+	}
 	if m.mentionPopup != nil && msg.chatID == m.currentChatID {
 		if q, active := m.chat.ComposerMentionQuery(); active {
 			m.mentionPopup.SetLoading(false)

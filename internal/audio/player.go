@@ -82,6 +82,13 @@ func (p *Player) Toggle(docID int64) bool {
 	return true
 }
 
+// Paused reports whether there is an active voice message that is currently paused.
+func (p *Player) Paused() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.cur != nil && p.cur.paused
+}
+
 // Stop halts and clears any playback.
 func (p *Player) Stop() {
 	p.mu.Lock()

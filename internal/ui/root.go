@@ -251,8 +251,9 @@ type RootModel struct {
 	profileAsk       int // numbers profile requests; only the latest one's answer opens an overlay
 	openPicker       *components.OpenPicker
 	reactionTargetID int
-	mentionPopup     *components.MentionPopup
-	mentionMembers   map[int64][]domain.ChatMember
+	mentionPopup        *components.MentionPopup
+	mentionMembers      map[int64][]domain.ChatMember
+	mentionMembersOrder []int64
 	inlinePopup         *components.InlinePopup
 	inlineKnownBots     map[string]bool
 	inlineQuerySeq      int
@@ -271,6 +272,7 @@ type RootModel struct {
 	chatHighlightSerial int
 	tmpDir              string
 	voicePlayer         *audio.Player
+	voiceTickGen        int
 	filePicker          *screens.FilePickerModel
 	videoPlayer         *videoPlayer
 	videoGeneration     int
@@ -581,7 +583,7 @@ func (m RootModel) Init() tea.Cmd {
 	if m.screen == ScreenLogin {
 		cmds = append(cmds, screens.SlowConnectTick())
 	}
-	if m.noticeActive() {
+	if m.noticeActive() && m.noticeLeft > 0 {
 		cmds = append(cmds, noticeTickCmd())
 	}
 	cmds = append(cmds, m.configWarningCmds()...)
@@ -625,7 +627,11 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.noticeActive() {
 			return m, nil
 		}
-		return m.noticeTick(), noticeTickCmd()
+		m = m.noticeTick()
+		if m.noticeLeft > 0 {
+			return m, noticeTickCmd()
+		}
+		return m, nil
 	case throttleTickMsg:
 		return m.handleThrottleTick(msg)
 	// projection deltas and events from the connection owner (#194)
@@ -680,6 +686,17 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.gifInFlight = false
 		}
 		return m, nil
+	case gifLoadFailedMsg:
+		if msg.docID == m.gifActiveID {
+			m.stopGifAnim()
+		}
+		return m, nil
+	case fullPhotoFailedMsg:
+		return m.handleFullPhotoFailed(msg)
+	case photoEncodedMsg:
+		return m.handlePhotoEncoded(msg)
+	case stickerCellEncodedMsg:
+		return m.handleStickerCellEncoded(msg)
 	case videoFrameMsg:
 		return m.handleVideoFrame(msg)
 	case externalVideoStartedMsg:
@@ -946,8 +963,8 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if next, cmd, handled := m.handleNoticeAnswer(msg); handled {
 			return next, cmd
 		}
-		if next, handled := m.handleNoticeKey(); handled {
-			return next, nil
+		if next, cmd, handled := m.handleNoticeKey(); handled {
+			return next, cmd
 		}
 		if m.screen == ScreenLogin {
 			if m.isModifiedQuit(msg) {

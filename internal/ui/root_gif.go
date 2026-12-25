@@ -84,7 +84,7 @@ func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID
 	return func() tea.Msg {
 		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
 		if err != nil {
-			return nil
+			return gifLoadFailedMsg{docID: docID}
 		}
 		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true, isSticker: isSticker, w: docW, h: docH}
 	}
@@ -111,7 +111,7 @@ func decodeGifFileCmd(ctx context.Context, docID int64, path string, w, h int, r
 			frames, err = vmedia.DecodeAllFrames(ctx, path, w, h, gifFPS, gifMaxFrames)
 		}
 		if err != nil || len(frames) == 0 {
-			return nil
+			return gifLoadFailedMsg{docID: docID}
 		}
 		return gifFramesReadyMsg{docID: docID, frames: frames}
 	}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -369,9 +370,14 @@ func durationFor(sev components.Severity) time.Duration {
 }
 
 func (m RootModel) handleStatusErr(msg StatusErrMsg) (RootModel, tea.Cmd) {
+	var closeCmd tea.Cmd
+	if strings.HasPrefix(msg.Text, "full photo download:") && m.photoViewer != nil && m.photoViewer.img == nil {
+		m, closeCmd = m.closePhotoModal()
+	}
 	serial := m.toasts.Add(components.ToastKindOf(msg.Sev), msg.Text)
 	d := durationFor(msg.Sev)
-	return m, tea.Tick(d, func(time.Time) tea.Msg { return ClearStatusErrMsg{Serial: serial} })
+	tick := tea.Tick(d, func(time.Time) tea.Msg { return ClearStatusErrMsg{Serial: serial} })
+	return m, tea.Batch(closeCmd, tick)
 }
 
 // handleDocumentOpenDone clears the status-bar download indicator for the

@@ -3,12 +3,14 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const (
@@ -16,12 +18,12 @@ const (
 	gnomeFilesMIME  = "x-special/gnome-copied-files"
 )
 
-func wlPasteFileExtractCmd(target string) *exec.Cmd {
-	return exec.Command("wl-paste", "--no-newline", "--type", target)
+func wlPasteFileExtractCmd(ctx context.Context, target string) *exec.Cmd {
+	return exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", target)
 }
 
-func xclipFileExtractCmd(target string) *exec.Cmd {
-	return exec.Command("xclip", "-selection", "clipboard", "-t", target, "-o")
+func xclipFileExtractCmd(ctx context.Context, target string) *exec.Cmd {
+	return exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-t", target, "-o")
 }
 
 func clipboardFileTarget(types string) string {
@@ -37,11 +39,13 @@ func clipboardFileTarget(types string) string {
 }
 
 func readOSClipboardFiles() ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	if os.Getenv("WAYLAND_DISPLAY") != "" {
-		return readClipboardFiles(wlPasteListCmd(), wlPasteFileExtractCmd)
+		return readClipboardFiles(wlPasteListCmd(ctx), func(t string) *exec.Cmd { return wlPasteFileExtractCmd(ctx, t) })
 	}
 	if os.Getenv("DISPLAY") != "" {
-		return readClipboardFiles(xclipTargetsCmd(), xclipFileExtractCmd)
+		return readClipboardFiles(xclipTargetsCmd(ctx), func(t string) *exec.Cmd { return xclipFileExtractCmd(ctx, t) })
 	}
 	return nil, nil
 }

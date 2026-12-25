@@ -139,6 +139,9 @@ func buildLogoGrid() [5][]cellKind {
 // SetState freezes (LogoStateStatic) or resumes (LogoStateAnimating) the wave.
 func (l *LogoLoader) SetState(s LogoLoaderState) { l.state = s }
 
+// Animating reports whether the logo wave is actively animating.
+func (l *LogoLoader) Animating() bool { return l.state == LogoStateAnimating }
+
 // SetWidth updates the terminal width used to choose art vs narrow fallback.
 func (l *LogoLoader) SetWidth(w int) { l.width = w }
 

@@ -21,8 +21,16 @@ type HostLostMsg struct {
 // that looks alive and receives nothing is the failure the whole design exists
 // to avoid. What was being typed is kept, so the way out can hand it back.
 func (m RootModel) handleHostLost(msg HostLostMsg) (RootModel, tea.Cmd) {
-	m = m.closeVideoPlayer()
+	if m.voicePlayer != nil {
+		m.voicePlayer.Stop()
+	}
+	m = m.closeMessageSearch()
+	m, _ = m.closeVideoPlayer()
 	m.cancelExternalVideo()
+	m.stopGifAnim()
+	clear(m.gifFrames)
+	m.gifFramesOrder = nil
+	delSeq := m.deleteAllKittySeq()
 	if m.screen == ScreenMain {
 		m.unsent = m.chat.ComposerValue()
 	}
@@ -41,7 +49,11 @@ func (m RootModel) handleHostLost(msg HostLostMsg) (RootModel, tea.Cmd) {
 	}
 	cause += "\nStart tele again to carry on."
 	m.screen = ScreenLogin
-	return m.routeLoginError(m.loginErrorText(cause, ""))
+	m, cmd := m.routeLoginError(m.loginErrorText(cause, ""))
+	if delSeq != "" {
+		cmd = tea.Batch(func() tea.Msg { return tea.Raw(delSeq)() }, cmd)
+	}
+	return m, cmd
 }
 
 // WithOtherWindows says this window holds the host, and how many other

@@ -148,6 +148,11 @@ func (c *Client) Run() error {
 	// (issue #148). The program has restored the normal screen by now, so write
 	// the reset directly.
 	_, _ = fmt.Fprint(os.Stdout, ansi.ResetModeLightDark)
+	if shell, ok := final.(ui.Shell); ok {
+		if delSeq := shell.DeleteAllKittySeq(); delSeq != "" {
+			_, _ = fmt.Fprint(os.Stdout, delSeq)
+		}
+	}
 
 	// Leave something in the scrollback: which build ran, as whom, and where to
 	// look afterwards. Skipped when the run failed (the error is the message) or

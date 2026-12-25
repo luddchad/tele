@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"os/exec"
 	"testing"
 
@@ -19,10 +20,11 @@ func TestClipboardTypesHavePNG(t *testing.T) {
 }
 
 func TestClipboardArgvBuilders(t *testing.T) {
-	assert.Equal(t, []string{"wl-paste", "--list-types"}, wlPasteListCmd().Args)
-	assert.Equal(t, []string{"wl-paste", "--no-newline", "--type", "image/png"}, wlPasteExtractCmd().Args)
-	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"}, xclipTargetsCmd().Args)
-	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "image/png", "-o"}, xclipExtractCmd().Args)
+	ctx := context.Background()
+	assert.Equal(t, []string{"wl-paste", "--list-types"}, wlPasteListCmd(ctx).Args)
+	assert.Equal(t, []string{"wl-paste", "--no-newline", "--type", "image/png"}, wlPasteExtractCmd(ctx).Args)
+	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "TARGETS", "-o"}, xclipTargetsCmd(ctx).Args)
+	assert.Equal(t, []string{"xclip", "-selection", "clipboard", "-t", "image/png", "-o"}, xclipExtractCmd(ctx).Args)
 }
 
 func TestReadClipboardImagePNG_Success(t *testing.T) {

@@ -62,17 +62,20 @@ func openPathCommand(goos, name string) *exec.Cmd {
 	}
 }
 
+func startAndReap(name string) {
+	cmd := openPathCommand(runtime.GOOS, name)
+	if cmd.Start() == nil {
+		go func() { _ = cmd.Wait() }()
+	}
+}
+
 // openPath hands a file to the OS default application. It is a variable so
 // tests can stub out the external launch.
-var openPath = func(name string) {
-	_ = openPathCommand(runtime.GOOS, name).Start()
-}
+var openPath = startAndReap
 
 // openURL hands a URL to the OS default handler (typically the web browser),
 // reusing the same platform launcher as openPath. Variable so tests can stub it.
-var openURL = func(url string) {
-	_ = openPathCommand(runtime.GOOS, url).Start()
-}
+var openURL = startAndReap
 
 // openURLCmd opens url off the update loop.
 func openURLCmd(url string) tea.Cmd {
@@ -241,7 +244,11 @@ func (m RootModel) handlePlayVoice() (RootModel, tea.Cmd) {
 		m.voicePlayer = pl
 	}
 	if m.voicePlayer.Toggle(ref.ID) {
-		return m, nil // same message: paused/resumed
+		m.voiceTickGen++
+		if !m.voicePlayer.Paused() {
+			return m, voiceTickCmd(m.voiceTickGen)
+		}
+		return m, nil // paused: stop ticking until resumed
 	}
 	return m, fetchVoiceCmd(m.ctx, m.owner, m.currentChatID, m.chat.SelectedMessageID(), ref.ID)
 }

@@ -362,7 +362,7 @@ func saveFullPhotoCmd(ctx context.Context, o Owner, chatID int64, msgID int, pho
 			img, derr := decodeImageFile(path)
 			if derr != nil {
 				o.InvalidateMedia(chatID, msgID, domain.PhotoFull)
-				return nil
+				return fullPhotoFailedMsg{photoID: photoID}
 			}
 			return FullPhotoReadyMsg{PhotoID: photoID, Image: img}
 		}

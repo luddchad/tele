@@ -24,7 +24,11 @@ var hostAwayAfter = 2 * time.Second
 // handleHostAway starts an absence of the host. Enter stops sending at once;
 // the status bar names the absence only if it lasts.
 func (m RootModel) handleHostAway() (RootModel, tea.Cmd) {
-	m = m.closeVideoPlayer()
+	if m.voicePlayer != nil {
+		m.voicePlayer.Stop()
+	}
+	var closeCmd tea.Cmd
+	m, closeCmd = m.closeVideoPlayer()
 	m.cancelExternalVideo()
 	if !m.hostAway {
 		m.hostAway = true
@@ -32,7 +36,8 @@ func (m RootModel) handleHostAway() (RootModel, tea.Cmd) {
 	}
 	m.chat.SetHostAway(true)
 	absence := m.absences
-	return m, tea.Tick(hostAwayAfter, func(time.Time) tea.Msg { return hostAwayTickMsg{absence: absence} })
+	tick := tea.Tick(hostAwayAfter, func(time.Time) tea.Msg { return hostAwayTickMsg{absence: absence} })
+	return m, tea.Batch(closeCmd, tick)
 }
 
 // handleHostAwayTick names the absence it was started for, if the host is

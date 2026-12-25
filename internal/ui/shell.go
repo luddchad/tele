@@ -54,17 +54,32 @@ func (s Shell) View() tea.View { return s.root.View() }
 // Unsent is what was being typed when the host was lost, empty otherwise.
 func (s Shell) Unsent() string { return s.root.Unsent() }
 
+// DeleteAllKittySeq returns the Kitty delete sequence for all live placements
+// held by the current model, so Client.Run can clean up terminal memory on exit.
+func (s Shell) DeleteAllKittySeq() string { return s.root.deleteAllKittySeq() }
+
 // nextAccount puts a new model on screen in place of the one whose account
 // ended. Nothing of the old model carries over but the terminal's size, which
 // belongs to neither: what an account had on screen is the account's.
 func (s Shell) nextAccount(ended core.AccountEnded) (tea.Model, tea.Cmd) {
-	s.root = s.root.closeVideoPlayer()
+	delSeq := s.root.deleteAllKittySeq()
+	if s.root.voicePlayer != nil {
+		s.root.voicePlayer.Stop()
+	}
+	s.root = s.root.closeMessageSearch()
+	s.root, _ = s.root.closeVideoPlayer()
 	s.root.cancelExternalVideo()
+	s.root.stopGifAnim()
+	clear(s.root.gifFrames)
+	s.root.gifFramesOrder = nil
 	width, height := s.root.width, s.root.height
 	s.epoch++
 	s.root = s.next()
 	s.root.login.SetNotice(loginNotice(ended))
 	init := s.root.Init()
+	if delSeq != "" {
+		init = tea.Batch(func() tea.Msg { return tea.Raw(delSeq)() }, init)
+	}
 	if width > 0 && height > 0 {
 		next, cmd := s.root.Update(tea.WindowSizeMsg{Width: width, Height: height})
 		s.root = next.(RootModel)

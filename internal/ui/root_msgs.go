@@ -98,6 +98,14 @@ type kittyEncodedMsg struct {
 // encode, so its animation stops waiting for it (#331).
 type gifFrameFailedMsg struct{ photoID int64 }
 
+// gifLoadFailedMsg reports that fetching or decoding a GIF/video sticker failed
+// so the loading spinner does not run forever.
+type gifLoadFailedMsg struct{ docID int64 }
+
+// fullPhotoFailedMsg reports that fetching/decoding a full-quality photo failed
+// while the viewer had no preview image yet.
+type fullPhotoFailedMsg struct{ photoID int64 }
+
 // kittyTransmittedMsg is emitted after a photo's Kitty virtual placement has
 // been written to the terminal. Only then is the image marked ready, so the
 // placeholder grid is never painted before the placement exists.
@@ -114,7 +122,7 @@ type voicePlayReadyMsg struct {
 }
 
 // voiceTickMsg drives the voice playback position/playhead updates.
-type voiceTickMsg struct{}
+type voiceTickMsg struct{ gen int }
 
 // retransmitTickMsg fires after the photo-width debounce window. Only the tick
 // whose gen matches the latest scheduled one performs the retransmit; earlier

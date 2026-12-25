@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -145,6 +147,10 @@ func openVideoSourceCmd(ctx context.Context, o Owner, chatID int64, msgID int, t
 		release := func() {}
 		if localOnly {
 			path, err = o.SaveMedia(ctx, chatID, msgID, domain.DocFull, tmpDir, "")
+			if err == nil && path != "" {
+				var once sync.Once
+				release = func() { once.Do(func() { _ = os.Remove(path) }) }
+			}
 		} else {
 			path, release, err = playbackSource(ctx, o, chatID, msgID, tmpDir, seq)
 		}
@@ -260,7 +266,8 @@ func (m RootModel) selectedVideoInfo() (int, string) {
 // openVideoModal opens the modal shell immediately (so the loading spinner shows
 // while the stream or file opens) and kicks off progressive loading.
 func (m RootModel) openVideoModal(ref domain.DocumentRef, msgID, durSecs int, sender string) (RootModel, tea.Cmd) {
-	m = m.closeVideoPlayer()
+	var closeCmd tea.Cmd
+	m, closeCmd = m.closeVideoPlayer()
 	m.cancelExternalVideo()
 	ctx, cancel := context.WithCancel(m.ctx)
 	knownW, knownH := ref.Width, ref.Height
@@ -290,7 +297,7 @@ func (m RootModel) openVideoModal(ref domain.DocumentRef, msgID, durSecs int, se
 		rows:      rows,
 	}
 	m.videoPlayer = vp
-	return m, openVideoSourceCmd(ctx, m.owner, m.currentChatID, msgID, m.tmpDir, vp, false, knownW, knownH)
+	return m, tea.Batch(closeCmd, openVideoSourceCmd(ctx, m.owner, m.currentChatID, msgID, m.tmpDir, vp, false, knownW, knownH))
 }
 
 // openVideoModalAlbum opens a video that is part of an album, recording the full
@@ -313,7 +320,9 @@ func (m RootModel) handleVideoProbed(msg videoProbedMsg) (RootModel, tea.Cmd) {
 		return m, nil
 	}
 	if msg.err != nil {
-		return m.closeVideoPlayer(), func() tea.Msg { return errStatus("play video", msg.err) }
+		var closeCmd tea.Cmd
+		m, closeCmd = m.closeVideoPlayer()
+		return m, tea.Batch(closeCmd, func() tea.Msg { return errStatus("play video", msg.err) })
 	}
 	m.videoPlayer.path = msg.path
 	m.videoPlayer.release = msg.release
@@ -390,7 +399,9 @@ func (m RootModel) videoDecodeFailed(err error) (RootModel, tea.Cmd) {
 		vp.progressive = false
 		return m, openVideoSourceCmd(vp.ctx, m.owner, vp.chatID, vp.msgID, m.tmpDir, vp, true, 0, 0)
 	}
-	return m.closeVideoPlayer(), func() tea.Msg { return errStatus("play video", err) }
+	var closeCmd tea.Cmd
+	m, closeCmd = m.closeVideoPlayer()
+	return m, tea.Batch(closeCmd, func() tea.Msg { return errStatus("play video", err) })
 }
 
 func (m RootModel) handleVideoFrame(msg videoFrameMsg) (RootModel, tea.Cmd) {
@@ -456,34 +467,44 @@ func (m *RootModel) updateVideoSpinner() {
 	}
 }
 
-// togglePlay flips play/pause.
+// togglePlay flips play/pause and bumps gen so a pending tick from before a
+// rapid pause/resume cannot create a duplicate 15 fps loop.
 func (m RootModel) togglePlay() RootModel {
 	if m.videoPlayer != nil {
 		m.videoPlayer.playing = !m.videoPlayer.playing
+		m.videoPlayer.gen++
 	}
 	return m
 }
 
-// closeVideoPlayer tears down the overlay, stops ffmpeg, and drops the frame.
-func (m RootModel) closeVideoPlayer() RootModel {
-	if m.videoPlayer != nil {
-		if m.videoPlayer.cancel != nil {
-			m.videoPlayer.cancel()
-		}
-		if m.videoPlayer.source != nil {
-			_ = m.videoPlayer.source.Close()
-		}
-		if m.videoPlayer.release != nil {
-			m.videoPlayer.release()
-		}
-		m.videoPlayer.gen++
-		m.imageCache.Remove(videoPlayerKey)
-		// A frame written behind belongs to this video: the next one opened
-		// must not swap it in.
-		m.kittyStore.Untransmit(videoPlayerKey)
-		m.videoPlayer = nil
+// closeVideoPlayer tears down the overlay, stops ffmpeg, deletes its Kitty
+// placements (front and back), and drops the frame.
+func (m RootModel) closeVideoPlayer() (RootModel, tea.Cmd) {
+	if m.videoPlayer == nil {
+		return m, nil
 	}
-	return m
+	if m.videoPlayer.cancel != nil {
+		m.videoPlayer.cancel()
+	}
+	if m.videoPlayer.source != nil {
+		_ = m.videoPlayer.source.Close()
+	}
+	if m.videoPlayer.release != nil {
+		m.videoPlayer.release()
+	}
+	m.videoPlayer.gen++
+	m.imageCache.Remove(videoPlayerKey)
+	var cmd tea.Cmd
+	if m.imageMode == media.ModeKitty {
+		if seq := m.kittyStore.DeleteLiveSeq([]int64{videoPlayerKey}); seq != "" {
+			cmd = func() tea.Msg { return tea.Raw(seq)() }
+		}
+	}
+	// A frame written behind belongs to this video: the next one opened
+	// must not swap it in.
+	m.kittyStore.Untransmit(videoPlayerKey)
+	m.videoPlayer = nil
+	return m, cmd
 }
 
 // handleVideoPlayerKey handles keys while the modal is open: q/esc close, o opens
@@ -492,7 +513,7 @@ func (m RootModel) handleVideoPlayerKey(keyStr string) (RootModel, tea.Cmd) {
 	// Normalize so the keys work regardless of keyboard layout (e.g. Russian).
 	switch keys.NormalizeKey(keyStr) {
 	case "esc":
-		return m.closeVideoPlayer(), nil
+		return m.closeVideoPlayer()
 	case "right", "l":
 		return m.pageModal(1)
 	case "left", "h":
@@ -500,8 +521,11 @@ func (m RootModel) handleVideoPlayerKey(keyStr string) (RootModel, tea.Cmd) {
 	case "o":
 		if m.videoPlayer != nil {
 			msgID, title := m.videoPlayer.msgID, m.videoPlayer.title
-			m = m.closeVideoPlayer()
-			return m.startVideoExternal(msgID, title)
+			var closeCmd tea.Cmd
+			m, closeCmd = m.closeVideoPlayer()
+			var extCmd tea.Cmd
+			m, extCmd = m.startVideoExternal(msgID, title)
+			return m, tea.Batch(closeCmd, extCmd)
 		}
 		return m, nil
 	case " ", "space":

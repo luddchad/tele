@@ -3,11 +3,13 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const darwinClipboardFileScript = `
@@ -30,8 +32,8 @@ if (items) {
 paths.join("\n");
 `
 
-func osascriptFileListCmd() *exec.Cmd {
-	return exec.Command("osascript", "-l", "JavaScript", "-e", darwinClipboardFileScript)
+func osascriptFileListCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "osascript", "-l", "JavaScript", "-e", darwinClipboardFileScript)
 }
 
 func parseDarwinClipboardFilePaths(out string) ([]string, error) {
@@ -57,7 +59,9 @@ func parseDarwinClipboardFilePaths(out string) ([]string, error) {
 }
 
 func readOSClipboardFiles() ([]string, error) {
-	out, err := osascriptFileListCmd().Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := osascriptFileListCmd(ctx).Output()
 	if err != nil {
 		// osascript itself failed; treat as no copied files so image/text paste still work.
 		return nil, nil

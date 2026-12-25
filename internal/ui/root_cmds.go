@@ -103,8 +103,8 @@ func chatHighlightFadeCmd(serial int) tea.Cmd {
 	})
 }
 
-func voiceTickCmd() tea.Cmd {
-	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return voiceTickMsg{} })
+func voiceTickCmd(gen int) tea.Cmd {
+	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return voiceTickMsg{gen: gen} })
 }
 
 func toastAnimTickCmd() tea.Cmd {

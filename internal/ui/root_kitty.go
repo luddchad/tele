@@ -122,6 +122,9 @@ func (m *RootModel) reconcileKittyCmd() tea.Cmd {
 		if seq := m.kittyStore.DeleteLiveSeq(live); seq != "" {
 			pre = func() tea.Msg { return tea.Raw(seq)() }
 		}
+		for _, id := range live {
+			m.kittyStore.Forget(id)
+		}
 		m.kittyStore.Clear()
 		m.kittyLive = make(map[int64]bool)
 		m.kittyLRU = nil
@@ -166,8 +169,10 @@ func (m *RootModel) reconcileKittyCmd() tea.Cmd {
 			if visSet[id] {
 				continue
 			}
-			cmds = append(cmds, tea.Raw(media.DeleteSeq(m.kittyStore.IDFor(id))))
-			m.kittyStore.Untransmit(id)
+			if seq := m.kittyStore.DeleteLiveSeq([]int64{id}); seq != "" {
+				cmds = append(cmds, tea.Raw(seq))
+			}
+			m.kittyStore.Forget(id)
 			delete(m.kittyLive, id)
 			m.kittyLRU = append(m.kittyLRU[:i], m.kittyLRU[i+1:]...)
 			evicted = true
@@ -192,6 +197,15 @@ func (m *RootModel) reconcileKittyCmd() tea.Cmd {
 	default:
 		return nil
 	}
+}
+
+// deleteAllKittySeq returns the Kitty delete sequence for every image id this
+// model has allocated, or "" outside Kitty mode.
+func (m RootModel) deleteAllKittySeq() string {
+	if m.imageMode != media.ModeKitty || m.kittyStore == nil {
+		return ""
+	}
+	return m.kittyStore.DeleteAllSeq()
 }
 
 // touchID moves id to the most-recently-visible end of the LRU order.

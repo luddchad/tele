@@ -72,14 +72,18 @@ func noticeTickCmd() tea.Cmd {
 // whether the key was swallowed, so the caller knows not to process it further.
 // Before the countdown ends every key is swallowed and nothing happens; after
 // it, any key dismisses the notice and advances the queue.
-func (m RootModel) handleNoticeKey() (RootModel, bool) {
+func (m RootModel) handleNoticeKey() (RootModel, tea.Cmd, bool) {
 	if !m.noticeActive() {
-		return m, false
+		return m, nil, false
 	}
 	if m.noticeLeft > 0 {
-		return m, true
+		return m, nil, true
 	}
-	return m.dismissNotice(), true
+	m = m.dismissNotice()
+	if m.noticeActive() && m.noticeLeft > 0 {
+		return m, noticeTickCmd(), true
+	}
+	return m, nil, true
 }
 
 // dismissNotice marks the head of the queue seen and brings up the next one,
@@ -120,7 +124,11 @@ func (m RootModel) handleNoticeAnswer(msg tea.KeyPressMsg) (RootModel, tea.Cmd, 
 	default:
 		return m, nil, true
 	}
-	return m.dismissNotice(), cmd, true
+	m = m.dismissNotice()
+	if m.noticeActive() && m.noticeLeft > 0 {
+		cmd = tea.Batch(cmd, noticeTickCmd())
+	}
+	return m, cmd, true
 }
 
 // noticeView renders the head of the queue centred over dimmed content.

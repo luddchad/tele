@@ -172,6 +172,13 @@ func (m RootModel) applyVisibleChats(ids []int64, persist bool) (RootModel, tea.
 			m.vimState.Mode = keys.ModeNormal
 			m.statusBar.SetMode(keys.ModeNormal)
 		}
+		if inlineClear := m.closeInlinePopup(); inlineClear != nil {
+			cmds = append(cmds, inlineClear)
+		}
+		m.stopGifAnim()
+		clear(m.gifFrames)
+		m.gifFramesOrder = nil
+		m.requestKittyReset()
 		m.chat.ClearPendingAction()
 		m.chat.Close()
 		m.chat.SetMessages(nil)

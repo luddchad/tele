@@ -293,6 +293,8 @@ func (m *MessageSearchModel) askText(text string) tea.Cmd {
 	return func() tea.Msg { return req }
 }
 
+const maxMessageSearchResults = 600
+
 // take shows the answer to the question in flight; an answer to an older one
 // is dropped.
 func (m *MessageSearchModel) take(res MessageSearchResult) {
@@ -304,7 +306,12 @@ func (m *MessageSearchModel) take(res MessageSearchResult) {
 		if res.Err == nil {
 			// A failed page keeps its position: moving again asks for it again.
 			m.results = append(m.results, res.Page.Found...)
-			m.next = res.Page.Next
+			if len(m.results) >= maxMessageSearchResults {
+				m.results = m.results[:maxMessageSearchResults]
+				m.next = nil
+			} else {
+				m.next = res.Page.Next
+			}
 			m.list.SetCount(len(m.results))
 		}
 		return

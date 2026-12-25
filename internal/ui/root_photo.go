@@ -50,13 +50,44 @@ func (m RootModel) selectedPhotoInfo() (string, time.Time) {
 	return "", time.Time{}
 }
 
+type photoEncodedMsg struct {
+	photoID int64
+	seq     string
+}
+
+func (m RootModel) encodePhotoViewerCmd(photoID int64, id uint32, img image.Image, cols, rows int) tea.Cmd {
+	return func() tea.Msg {
+		seq, err := media.TransmitFrameSeq(id, img, cols, rows)
+		if err != nil {
+			return nil
+		}
+		return photoEncodedMsg{photoID: photoID, seq: seq}
+	}
+}
+
+func (m RootModel) handlePhotoEncoded(msg photoEncodedMsg) (RootModel, tea.Cmd) {
+	if m.imageMode != media.ModeKitty || m.photoViewer == nil || m.photoViewer.photoID != msg.photoID {
+		return m, nil
+	}
+	seq := msg.seq
+	return m, func() tea.Msg { return tea.Raw(seq)() }
+}
+
+func (m RootModel) handleFullPhotoFailed(msg fullPhotoFailedMsg) (RootModel, tea.Cmd) {
+	if m.photoViewer != nil && m.photoViewer.photoID == msg.photoID && m.photoViewer.img == nil {
+		return m.closePhotoModal()
+	}
+	return m, nil
+}
+
 // openPhotoModal opens the photo modal showing the best cached image immediately
 // (full quality if present, else the inline preview, else a loading spinner) and,
 // when full quality is not cached and the photo has one, dispatches the
 // full-quality download so it can be swapped in on arrival. ref/msgID/sender/date
 // are supplied by the caller (mirrors openVideoModal).
 func (m RootModel) openPhotoModal(ref domain.PhotoRef, msgID int, sender string, date time.Time) (RootModel, tea.Cmd) {
-	m = m.closeVideoPlayer()
+	var closeCmd tea.Cmd
+	m, closeCmd = m.closeVideoPlayer()
 	m.cancelExternalVideo()
 	photoID := ref.ID
 	timeLabel := ""
@@ -82,11 +113,14 @@ func (m RootModel) openPhotoModal(ref domain.PhotoRef, msgID int, sender string,
 	m.photoViewer = pv
 
 	var cmds []tea.Cmd
+	if closeCmd != nil {
+		cmds = append(cmds, closeCmd)
+	}
 	// In Kitty mode, transmit the currently shown image under the stable key.
 	if m.imageMode == media.ModeKitty && pv.img != nil {
 		m.imageCache.Add(photoPlayerKey, pv.img)
 		id := m.kittyStore.IDFor(photoPlayerKey)
-		cmds = append(cmds, transmitFrameToID(id, pv.img, pv.cols, pv.rows))
+		cmds = append(cmds, m.encodePhotoViewerCmd(photoID, id, pv.img, pv.cols, pv.rows))
 	}
 	// Fetch full quality if we don't already have it and the photo has one.
 	if !pv.full && ref.FullThumbSize != "" {
@@ -138,7 +172,9 @@ func (m RootModel) pageModal(delta int) (RootModel, tea.Cmd) {
 		cmds = append(cmds, c)
 	}
 	if m.videoPlayer != nil {
-		m = m.closeVideoPlayer()
+		var c tea.Cmd
+		m, c = m.closeVideoPlayer()
+		cmds = append(cmds, c)
 	}
 
 	switch {
@@ -192,7 +228,7 @@ func (m RootModel) handleFullPhotoReady(msg FullPhotoReadyMsg) (RootModel, tea.C
 	if m.imageMode == media.ModeKitty {
 		m.imageCache.Add(photoPlayerKey, msg.Image)
 		id := m.kittyStore.IDFor(photoPlayerKey)
-		return m, transmitFrameToID(id, msg.Image, pv.cols, pv.rows)
+		return m, m.encodePhotoViewerCmd(msg.PhotoID, id, msg.Image, pv.cols, pv.rows)
 	}
 	return m, nil
 }

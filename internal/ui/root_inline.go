@@ -19,6 +19,7 @@ const (
 	inlineDebounceDelay       = 150 * time.Millisecond
 	inlineGridKeyBase   int64 = -2100
 	inlineThumbMemCap         = 48
+	inlineKnownBotsCap        = 256
 )
 
 func inlineGridKey(cell int) int64 { return inlineGridKeyBase - int64(cell) }
@@ -184,6 +185,17 @@ func (m RootModel) handleInlineResultsLoaded(msg inlineResultsLoadedMsg) (RootMo
 		m.inlineKnownBots = make(map[string]bool)
 	}
 	botKey := strings.ToLower(msg.bot)
+	rememberBot := func(known bool) {
+		if _, exists := m.inlineKnownBots[botKey]; !exists && len(m.inlineKnownBots) >= inlineKnownBotsCap {
+			for k := range m.inlineKnownBots {
+				delete(m.inlineKnownBots, k)
+				if len(m.inlineKnownBots) < inlineKnownBotsCap {
+					break
+				}
+			}
+		}
+		m.inlineKnownBots[botKey] = known
+	}
 	if msg.err != nil {
 		if m.inlinePopup != nil && !msg.append {
 			m.inlinePopup.SetError(msg.err.Error())
@@ -191,10 +203,10 @@ func (m RootModel) handleInlineResultsLoaded(msg inlineResultsLoadedMsg) (RootMo
 		return m, nil
 	}
 	if msg.res.NotInlineBot {
-		m.inlineKnownBots[botKey] = false
+		rememberBot(false)
 		return m, m.closeInlinePopup()
 	}
-	m.inlineKnownBots[botKey] = true
+	rememberBot(true)
 	if m.inlinePopup == nil {
 		m.inlinePopup = components.NewInlinePopup(msg.bot, msg.query)
 	}

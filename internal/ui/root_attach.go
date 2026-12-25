@@ -23,6 +23,7 @@ type pendingAttachment struct {
 	sendAs domain.MediaKind
 	name   string
 	size   int64
+	isTemp bool
 }
 
 func (m RootModel) openFilePicker() (RootModel, tea.Cmd) {
@@ -50,8 +51,27 @@ const maxStagedAttachments = 40
 // detects the kind, refreshes the composer chips, enters insert mode so the
 // caption field is active, and focuses the composer. Shared by the file picker
 // and the clipboard-image paste (#163). Photo/File is toggleable for image/video.
+func (m RootModel) stageTempAttachmentFromPaths(paths []string) (RootModel, tea.Cmd) {
+	var cmds []tea.Cmd
+	for _, path := range paths {
+		var cmd tea.Cmd
+		m, cmd = m.stageAttachment(path, true)
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+	}
+	return m, tea.Batch(cmds...)
+}
+
 func (m RootModel) stageAttachmentFromPath(path string) (RootModel, tea.Cmd) {
+	return m.stageAttachment(path, false)
+}
+
+func (m RootModel) stageAttachment(path string, isTemp bool) (RootModel, tea.Cmd) {
 	if len(m.pendingAttachments) >= maxStagedAttachments {
+		if isTemp {
+			_ = os.Remove(path)
+		}
 		return m, func() tea.Msg {
 			return StatusErrMsg{
 				Text: fmt.Sprintf("too many attachments (max %d)", maxStagedAttachments),
@@ -61,6 +81,9 @@ func (m RootModel) stageAttachmentFromPath(path string) (RootModel, tea.Cmd) {
 	}
 	mime, err := media.DetectMIME(path)
 	if err != nil {
+		if isTemp {
+			_ = os.Remove(path)
+		}
 		return m, func() tea.Msg {
 			return StatusErrMsg{Text: "cannot read file", Sev: components.SeverityWarning}
 		}
@@ -74,6 +97,7 @@ func (m RootModel) stageAttachmentFromPath(path string) (RootModel, tea.Cmd) {
 		sendAs: kind,
 		name:   name,
 		size:   size,
+		isTemp: isTemp,
 	})
 	m.syncAttachmentChips()
 	m.statusBar.SetAttachStaged(true)
@@ -184,7 +208,11 @@ func (m *RootModel) popPendingAttachment() {
 	if len(m.pendingAttachments) == 0 {
 		return
 	}
+	last := m.pendingAttachments[len(m.pendingAttachments)-1]
 	m.pendingAttachments = m.pendingAttachments[:len(m.pendingAttachments)-1]
+	if last.isTemp && last.path != "" {
+		_ = os.Remove(last.path)
+	}
 	m.syncAttachmentChips()
 	if len(m.pendingAttachments) == 0 {
 		m.statusBar.SetAttachStaged(false)

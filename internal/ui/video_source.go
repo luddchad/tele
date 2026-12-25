@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,8 +18,12 @@ var playbackSequence atomic.Uint64
 func playbackSource(ctx context.Context, o Owner, chatID int64, msgID int, tmpDir string, seq uint64) (string, func(), error) {
 	stream, release, err := openPlaybackStream(ctx, o, chatID, msgID, seq)
 	if err != nil {
-		path, err := o.SaveMedia(ctx, chatID, msgID, domain.DocFull, tmpDir, "")
-		return path, func() {}, err
+		path, serr := o.SaveMedia(ctx, chatID, msgID, domain.DocFull, tmpDir, "")
+		if serr != nil || path == "" {
+			return path, func() {}, serr
+		}
+		var once sync.Once
+		return path, func() { once.Do(func() { _ = os.Remove(path) }) }, nil
 	}
 	return stream.URL, release, nil
 }

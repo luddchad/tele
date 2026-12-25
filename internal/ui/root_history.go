@@ -76,6 +76,19 @@ func (m RootModel) updateNetworkMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		return m.ensureGifAnimForSelection()
 
 	case kittyEncodedMsg:
+		// Guard against async encodes finishing after a chat switch, resize,
+		// eviction, or profile close: writing them anyway would orphan the
+		// placement in terminal GPU/RAM because it is no longer tracked.
+		if msg.photoID == components.ProfileAvatarImageKey {
+			if m.profile == nil {
+				return m, nil
+			}
+		} else if !m.kittyLive[msg.photoID] {
+			if msg.behind && msg.photoID == m.gifActiveID {
+				m.gifInFlight = false
+			}
+			return m, nil
+		}
 		// The encode succeeded. Write the placement to the terminal first, then
 		// mark the image ready (kittyTransmittedMsg), so the placeholder grid is
 		// only painted once the placement exists. A failed encode never reaches
@@ -151,19 +164,23 @@ func (m RootModel) updateNetworkMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 	case voicePlayReadyMsg:
 		if m.voicePlayer != nil {
 			if err := m.voicePlayer.Play(msg.docID, msg.data); err == nil {
-				return m, voiceTickCmd()
+				m.voiceTickGen++
+				return m, voiceTickCmd(m.voiceTickGen)
 			}
 		}
 		return m, nil
 
 	case voiceTickMsg:
-		if m.voicePlayer == nil {
+		if m.voicePlayer == nil || msg.gen != m.voiceTickGen {
 			return m, nil
 		}
 		docID, progress, pos, active := m.voicePlayer.State()
 		if active {
 			m.chat.SetVoicePlayback(docID, progress, pos)
-			return m, voiceTickCmd()
+			if m.voicePlayer.Paused() {
+				return m, nil
+			}
+			return m, voiceTickCmd(m.voiceTickGen)
 		}
 		m.chat.SetVoicePlayback(0, 0, 0)
 		return m, nil

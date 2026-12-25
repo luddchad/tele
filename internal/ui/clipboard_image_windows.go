@@ -3,11 +3,13 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // newOSClipboardImageReader returns the PowerShell-backed reader on Windows.
@@ -38,8 +40,8 @@ func clipboardPowershellScript(path string) string {
 }
 
 // powershellClipboardCmd builds the powershell invocation for the save script.
-func powershellClipboardCmd(path string) *exec.Cmd {
-	return exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA",
+func powershellClipboardCmd(ctx context.Context, path string) *exec.Cmd {
+	return exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-STA",
 		"-Command", clipboardPowershellScript(path))
 }
 
@@ -76,7 +78,9 @@ func (windowsClipboardImageReader) ReadImage() ([]byte, string, error) {
 	_ = f.Close()
 	defer func() { _ = os.Remove(path) }()
 
-	out, runErr := powershellClipboardCmd(path).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, runErr := powershellClipboardCmd(ctx, path).Output()
 	data, readErr := os.ReadFile(path)
 	return interpretWindowsClipboardResult(string(out), runErr, data, readErr)
 }

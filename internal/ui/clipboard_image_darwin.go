@@ -3,10 +3,12 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // newOSClipboardImageReader returns the osascript-backed reader on macOS.
@@ -19,15 +21,15 @@ type osascriptImageReader struct{}
 
 // osascriptInfoCmd asks for the clipboard's available types, used to tell "no
 // image" (silent text paste) from "extract failed" (toast).
-func osascriptInfoCmd() *exec.Cmd {
-	return exec.Command("osascript", "-e", "clipboard info")
+func osascriptInfoCmd(ctx context.Context) *exec.Cmd {
+	return exec.CommandContext(ctx, "osascript", "-e", "clipboard info")
 }
 
 // osascriptExtractCmd coerces the clipboard to PNG and writes it to path,
 // truncating first. The try/close guard avoids leaving a dangling file handle
 // when coercion fails (e.g. clipboard is not an image).
-func osascriptExtractCmd(path string) *exec.Cmd {
-	return exec.Command("osascript",
+func osascriptExtractCmd(ctx context.Context, path string) *exec.Cmd {
+	return exec.CommandContext(ctx, "osascript",
 		"-e", "set p to POSIX file "+applescriptQuote(path),
 		"-e", "try",
 		"-e", "set png to (the clipboard as «class PNGf»)",
@@ -53,7 +55,9 @@ func applescriptQuote(s string) string {
 }
 
 func (osascriptImageReader) ReadImage() ([]byte, string, error) {
-	info, err := osascriptInfoCmd().Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	info, err := osascriptInfoCmd(ctx).Output()
 	if err != nil {
 		// osascript itself failed; on macOS it should always exist, so treat this
 		// as "no image" rather than spamming a toast.
@@ -72,7 +76,7 @@ func (osascriptImageReader) ReadImage() ([]byte, string, error) {
 	_ = f.Close()
 	defer func() { _ = os.Remove(path) }()
 
-	if err := osascriptExtractCmd(path).Run(); err != nil {
+	if err := osascriptExtractCmd(ctx, path).Run(); err != nil {
 		return nil, "", fmt.Errorf("osascript extract: %w", err)
 	}
 	data, err := os.ReadFile(path)

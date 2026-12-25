@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -10,13 +11,13 @@ import (
 )
 
 func TestOsascriptInfoCmd_Args(t *testing.T) {
-	cmd := osascriptInfoCmd()
+	cmd := osascriptInfoCmd(context.Background())
 	assert.Equal(t, "osascript", cmd.Path[strings.LastIndex(cmd.Path, "/")+1:])
 	assert.Equal(t, []string{"osascript", "-e", "clipboard info"}, cmd.Args)
 }
 
 func TestOsascriptExtractCmd_WritesPngToPath(t *testing.T) {
-	cmd := osascriptExtractCmd("/tmp/clip.png")
+	cmd := osascriptExtractCmd(context.Background(), "/tmp/clip.png")
 	joined := strings.Join(cmd.Args, "\n")
 	// Coerces the clipboard to PNG and writes it to the given POSIX path.
 	assert.Contains(t, joined, "«class PNGf»")

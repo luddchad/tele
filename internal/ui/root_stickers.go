@@ -235,7 +235,7 @@ func (m RootModel) updateStickerPreviewCmd() tea.Cmd {
 	for cell, idx := 0, start; idx < end; cell, idx = cell+1, idx+1 {
 		doc := g.Stickers[idx].Document
 		if img, cached := m.imageCache.Get(doc.ID); cached {
-			cmds = append(cmds, m.transmitStickerCellCmd(cell, img))
+			cmds = append(cmds, m.transmitStickerCellCmd(cell, doc.ID, img))
 			continue
 		}
 		switch {
@@ -248,6 +248,29 @@ func (m RootModel) updateStickerPreviewCmd() tea.Cmd {
 		// stays blank but for its emoji label; nothing to fetch.
 	}
 	return tea.Batch(cmds...)
+}
+
+type stickerCellEncodedMsg struct {
+	cell  int
+	docID int64
+	seq   string
+}
+
+func (m RootModel) handleStickerCellEncoded(msg stickerCellEncodedMsg) (RootModel, tea.Cmd) {
+	if m.imageMode != media.ModeKitty || m.stickerPicker == nil {
+		return m, nil
+	}
+	g, ok := m.stickerPicker.ActiveGroup()
+	if !ok {
+		return m, nil
+	}
+	start, end := m.stickerPicker.VisibleRange()
+	idx := start + msg.cell
+	if idx < start || idx >= end || g.Stickers[idx].Document.ID != msg.docID {
+		return m, nil
+	}
+	seq := msg.seq
+	return m, func() tea.Msg { return tea.Raw(seq)() }
 }
 
 // handleStickerPreviewReady caches the decoded image and, if its sticker is
@@ -264,18 +287,25 @@ func (m RootModel) handleStickerPreviewReady(msg stickerPreviewReadyMsg) (RootMo
 	start, end := m.stickerPicker.VisibleRange()
 	for cell, idx := 0, start; idx < end; cell, idx = cell+1, idx+1 {
 		if g.Stickers[idx].Document.ID == msg.DocumentID {
-			return m, m.transmitStickerCellCmd(cell, msg.Image)
+			return m, m.transmitStickerCellCmd(cell, msg.DocumentID, msg.Image)
 		}
 	}
 	return m, nil // the page turned while this was in flight
 }
 
-// transmitStickerCellCmd sends img as the given grid cell's placement.
-func (m RootModel) transmitStickerCellCmd(cell int, img image.Image) tea.Cmd {
+// transmitStickerCellCmd encodes img for cell and sends it through Update so
+// closing the picker or paging mid-encode drops the stale placement.
+func (m RootModel) transmitStickerCellCmd(cell int, docID int64, img image.Image) tea.Cmd {
 	b := img.Bounds()
 	cols, rows := boundedImageBox(b.Dx(), b.Dy(), stickerCellColsMax, stickerCellImgRows)
 	id := m.kittyStore.IDFor(stickerGridKey(cell))
-	return transmitFrameToID(id, img, cols, rows)
+	return func() tea.Msg {
+		seq, err := media.TransmitFrameSeq(id, img, cols, rows)
+		if err != nil {
+			return nil
+		}
+		return stickerCellEncodedMsg{cell: cell, docID: docID, seq: seq}
+	}
 }
 
 // stickerCellColsMax and stickerCellImgRows size one grid cell's image area,
