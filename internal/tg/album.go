@@ -161,13 +161,9 @@ func (c *GotdClient) SendAlbum(ctx context.Context, p SendAlbumParams) ([]int, e
 			return err
 		}
 		ids := extractSentMessageIDs(updates, p.RandomIDs)
-		c.suppressMu.Lock()
 		for _, id := range ids {
-			if id != 0 {
-				c.suppressIDs[id] = struct{}{}
-			}
+			c.recordSuppressID(id)
 		}
-		c.suppressMu.Unlock()
 		realIDs = ids
 		c.traceLog.Debug("SendAlbum ok", zap.Int64("peer_id", p.Peer.ID), zap.Ints("real_ids", ids))
 		return nil

@@ -40,6 +40,9 @@ type Attachment struct {
 	doneOnce sync.Once
 
 	mu sync.Mutex
+	// detached is set by Detach so a racing Join from an account switch never
+	// seats a dead client onto a fresh Owner.
+	detached bool
 	// seat is the attachment's place at the owner of the moment; nil between
 	// owners.
 	seat *seat
@@ -72,8 +75,19 @@ func (a *Attachment) Stream() <-chan any { return a.stream }
 // Join seats the attachment at o, the owner now current, and makes there the
 // subscriptions the client made while there was none.
 func (a *Attachment) Join(o *Owner) {
+	a.mu.Lock()
+	if a.detached {
+		a.mu.Unlock()
+		return
+	}
+	a.mu.Unlock()
 	s := o.attach(a.stream)
 	a.mu.Lock()
+	if a.detached {
+		a.mu.Unlock()
+		s.leave()
+		return
+	}
 	a.seat = s
 	a.calls, a.endCalls = context.WithCancel(context.Background())
 	pending := a.pending
@@ -98,6 +112,9 @@ func (a *Attachment) Leave(ended AccountEnded) {
 // Detach ends the attachment: the client is gone. Its seat is given up, and
 // the host stops waiting on it.
 func (a *Attachment) Detach() {
+	a.mu.Lock()
+	a.detached = true
+	a.mu.Unlock()
 	a.unseat()
 	a.doneOnce.Do(func() { close(a.done) })
 }

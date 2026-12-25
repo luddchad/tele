@@ -14,6 +14,7 @@ import (
 
 const (
 	inlineBotCacheTTL   = 10 * time.Minute
+	inlineBotCacheCap   = 256
 	inlineThumbCacheCap = 400
 )
 
@@ -52,6 +53,19 @@ func (c *inlineBotCache) put(username string, info internaltg.InlineBotInfo, now
 	key := strings.ToLower(strings.TrimPrefix(username, "@"))
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	for k, ent := range c.entries {
+		if now.After(ent.expiresAt) {
+			delete(c.entries, k)
+		}
+	}
+	if _, exists := c.entries[key]; !exists && len(c.entries) >= inlineBotCacheCap {
+		for k := range c.entries {
+			delete(c.entries, k)
+			if len(c.entries) < inlineBotCacheCap {
+				break
+			}
+		}
+	}
 	c.entries[key] = inlineBotCacheEntry{
 		info:      info,
 		expiresAt: now.Add(inlineBotCacheTTL),

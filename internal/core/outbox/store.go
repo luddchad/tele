@@ -67,12 +67,15 @@ var migrations = []string{
 // projection rebuilds on every delta, and going to SQLite for that on the one
 // connection it shares with the update path is waste for a table that normally
 // holds nothing.
+const sentPruneInterval = time.Hour
+
 type Store struct {
 	mu      sync.RWMutex
 	db      *sql.DB
 	entries map[string]domain.OutboxEntry
 	// sent is every send remembered as having become a message, by ref.
-	sent map[string]domain.SentSend
+	sent       map[string]domain.SentSend
+	lastPruned time.Time
 }
 
 // NewStore creates the tables if needed, forgets sends older than
@@ -89,7 +92,7 @@ func NewStore(db *sql.DB) (*Store, error) {
 		time.Now().Add(-SentRemembered).UnixMilli()); err != nil {
 		return nil, err
 	}
-	s := &Store{db: db, entries: make(map[string]domain.OutboxEntry), sent: make(map[string]domain.SentSend)}
+	s := &Store{db: db, entries: make(map[string]domain.OutboxEntry), sent: make(map[string]domain.SentSend), lastPruned: time.Now()}
 	if err := s.load(); err != nil {
 		return nil, err
 	}
@@ -150,6 +153,16 @@ func (s *Store) Sent(e domain.OutboxEntry, at time.Time) error {
 	}
 	delete(s.entries, e.Ref)
 	s.sent[e.Ref] = domain.SentSend{Ref: e.Ref, ChatID: e.ChatID, TopicID: e.TopicID, MsgIDs: e.SentMsgIDs, At: at}
+	if at.Sub(s.lastPruned) >= sentPruneInterval {
+		cutoff := at.Add(-SentRemembered)
+		for ref, v := range s.sent {
+			if v.At.Before(cutoff) {
+				delete(s.sent, ref)
+			}
+		}
+		_, _ = s.db.Exec(`DELETE FROM outbox_sent WHERE sent_at < ?`, cutoff.UnixMilli())
+		s.lastPruned = at
+	}
 	return nil
 }
 
@@ -158,6 +171,9 @@ func (s *Store) SentRef(ref string) (domain.SentSend, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	sent, ok := s.sent[ref]
+	if ok && time.Since(sent.At) > SentRemembered {
+		return domain.SentSend{}, false
+	}
 	return sent, ok
 }
 

@@ -142,15 +142,22 @@ func (s *SQLiteStore) ApplyIncomingTopic(msg domain.Message) (domain.HistoryKey,
 // topicCounter counts arrivals on top of the last number Telegram stated, by
 // id, so one message delivered twice counts once.
 type topicCounter struct {
-	base int
-	seen map[int]struct{}
+	base  int
+	floor int
+	seen  map[int]struct{}
 }
 
 func (c *topicCounter) add(msgID int) int {
+	if msgID <= c.floor {
+		return c.base + len(c.seen)
+	}
 	if c.seen == nil {
 		c.seen = make(map[int]struct{})
 	}
 	c.seen[msgID] = struct{}{}
+	if len(c.seen) > maxTrackedUnreadIDs {
+		c.base, c.floor = foldTrackedIDs(c.seen, c.base, c.floor)
+	}
 	return c.base + len(c.seen)
 }
 

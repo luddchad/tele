@@ -48,6 +48,9 @@ type Attachment struct {
 	closeOnce sync.Once
 
 	mu sync.Mutex
+	// isClosed is set under mu before Close reads a.link, preventing rejoin
+	// from installing a new link that Close would never tear down.
+	isClosed bool
 	// host is what the host said of itself in its last hello.
 	host wire.Hello
 	// link is the connection the attachment runs over now.
@@ -337,8 +340,15 @@ func (a *Attachment) Lost() error {
 
 // Close ends the attachment: the client is gone.
 func (a *Attachment) Close() error {
+	a.mu.Lock()
+	a.isClosed = true
+	l := a.link
+	a.mu.Unlock()
 	a.closeOnce.Do(func() { close(a.closed) })
-	return a.current().conn.Close()
+	if l == nil {
+		return nil
+	}
+	return l.conn.Close()
 }
 
 // current is the link the attachment runs over now.

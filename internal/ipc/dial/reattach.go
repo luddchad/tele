@@ -117,6 +117,11 @@ func (a *Attachment) rejoin(ctx context.Context, conn io.ReadWriteCloser) (*link
 	}
 	l := &link{conn: conn, enc: wire.NewEncoder(conn), lost: make(chan struct{}), ready: make(chan struct{})}
 	a.mu.Lock()
+	if a.isClosed {
+		a.mu.Unlock()
+		_ = conn.Close()
+		return nil, nil, hostLost()
+	}
 	a.host = host
 	a.link = l
 	subs := maps.Clone(a.subs)
@@ -136,6 +141,7 @@ func (a *Attachment) rejoin(ctx context.Context, conn io.ReadWriteCloser) (*link
 		}
 	}()
 	if !a.emit(Reconnected{}) {
+		a.drop(l, hostLost(), false)
 		return nil, nil, hostLost()
 	}
 	return l, dec, nil
@@ -143,6 +149,11 @@ func (a *Attachment) rejoin(ctx context.Context, conn io.ReadWriteCloser) (*link
 
 // emit puts v on the stream, unless the client closes first.
 func (a *Attachment) emit(v any) bool {
+	select {
+	case <-a.closed:
+		return false
+	default:
+	}
 	select {
 	case a.stream <- v:
 		return true

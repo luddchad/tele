@@ -1,6 +1,36 @@
 package store
 
-import "github.com/sorokin-vladimir/tele/internal/domain"
+import (
+	"slices"
+
+	"github.com/sorokin-vladimir/tele/internal/domain"
+)
+
+// maxTrackedUnreadIDs caps per-chat / per-topic unread dedup sets so muted or
+// unopened busy channels cannot accumulate unbounded message IDs in RAM.
+const maxTrackedUnreadIDs = 1024
+
+// foldTrackedIDs folds the lower half of seen IDs into base and advances floor
+// so memory stays bounded while keeping recent IDs for out-of-order dedup.
+func foldTrackedIDs(seen map[int]struct{}, base, floor int) (newBase, newFloor int) {
+	if len(seen) <= maxTrackedUnreadIDs {
+		return base, floor
+	}
+	ids := make([]int, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	newFloor = ids[len(ids)/2]
+	folded := 0
+	for _, id := range ids {
+		if id <= newFloor {
+			delete(seen, id)
+			folded++
+		}
+	}
+	return base + folded, max(floor, newFloor)
+}
 
 // recomputeUnreadLocked restores the unread invariant for c: the count is the
 // last server-authoritative baseline plus the inbound messages observed locally
@@ -49,7 +79,7 @@ func (s *SQLiteStore) countBaselineReadLocked(chatID int64, prev, maxID int) (in
 func (s *SQLiteStore) ApplyUnreadMessage(chatID int64, msgID int) bool {
 	s.mu.Lock()
 	c, ok := s.chats[chatID]
-	if !ok || msgID <= c.ReadInboxMaxID {
+	if !ok || msgID <= c.ReadInboxMaxID || msgID <= s.unreadFloor[chatID] {
 		s.mu.Unlock()
 		return false
 	}
@@ -63,6 +93,9 @@ func (s *SQLiteStore) ApplyUnreadMessage(chatID int64, msgID int) bool {
 		s.unreadMsgs[chatID] = tracked
 	}
 	tracked[msgID] = struct{}{}
+	if len(tracked) > maxTrackedUnreadIDs {
+		s.baselineUnread[chatID], s.unreadFloor[chatID] = foldTrackedIDs(tracked, s.baselineUnread[chatID], s.unreadFloor[chatID])
+	}
 	s.recomputeUnreadLocked(&c)
 	s.chats[chatID] = c
 	s.markDirtyLocked(chatID)

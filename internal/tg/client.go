@@ -57,7 +57,7 @@ type GotdClient struct {
 	log          *zap.Logger
 	traceLog     *zap.Logger
 	suppressMu   sync.Mutex
-	suppressIDs  map[int]struct{}
+	suppressIDs  map[int]time.Time
 	stateStorage updates.StateStorage
 	// senderNames remembers userID -> display name across updates and history
 	// fetches so a live update that omits the sender's entity still resolves the
@@ -119,7 +119,7 @@ func NewGotdClient(log *zap.Logger, endpoint Endpoint, stateStorage updates.Stat
 		updates:      make(chan store.Event, 32),
 		log:          log,
 		traceLog:     traceLog,
-		suppressIDs:  make(map[int]struct{}),
+		suppressIDs:  make(map[int]time.Time),
 		stateStorage: stateStorage,
 		senderNames:  newNameCache(),
 		throttle:     newThrottle(time.Now, sleepCtx),
@@ -142,7 +142,41 @@ func (c *GotdClient) acquireAPI() (*tg.Client, error) {
 // Closes readyCh once auth is complete and the updates loop has started.
 // onAuth is called with the authenticated user (id, username and name) before
 // readyCh is closed; may be nil.
+const (
+	suppressTTL = 2 * time.Minute
+	suppressCap = 512
+)
+
+func (c *GotdClient) recordSuppressID(id int) {
+	if id == 0 {
+		return
+	}
+	now := time.Now()
+	c.suppressMu.Lock()
+	for k, at := range c.suppressIDs {
+		if now.Sub(at) > suppressTTL {
+			delete(c.suppressIDs, k)
+		}
+	}
+	if _, exists := c.suppressIDs[id]; !exists && len(c.suppressIDs) >= suppressCap {
+		for k := range c.suppressIDs {
+			delete(c.suppressIDs, k)
+			if len(c.suppressIDs) < suppressCap {
+				break
+			}
+		}
+	}
+	c.suppressIDs[id] = now
+	c.suppressMu.Unlock()
+}
+
 func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- struct{}, onAuth func(domain.User)) error {
+	// The connection runs under its own context so a log out - the person's,
+	// or a key Telegram dropped - can end it from wherever it is noticed, and
+	// every helper goroutine (relay, forced resync, gap notices) stops with it
+	// before Connect returns (#254, #297).
+	runCtx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
 	sess := NewFileSession(c.endpoint.SessionFile)
 	// Read before connecting, since gotd stores a fresh key as soon as it has
 	// one: whether there was a session decides whether a 401 is a log out that
@@ -197,7 +231,7 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 			// way the order is guaranteed.
 			select {
 			case c.mustDeliver <- store.Event{Kind: store.EventChannelGap, ChatID: channelID}:
-			case <-ctx.Done():
+			case <-runCtx.Done():
 			}
 		},
 		// The same, for the account's own state, which every chat that is not a
@@ -206,7 +240,7 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 			c.log.Warn("account state fell too far behind; scanning for gaps")
 			select {
 			case c.mustDeliver <- store.Event{Kind: store.EventGapScan}:
-			case <-ctx.Done():
+			case <-runCtx.Done():
 			}
 		},
 		// Not a gap but a channel nothing is listening to for the rest of the
@@ -249,7 +283,7 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 		force: func() {
 			go func() {
 				c.log.Info("reconnected, forcing updates catch-up")
-				if err := manager.Handle(ctx, &tg.UpdatesTooLong{}); err != nil {
+				if err := manager.Handle(runCtx, &tg.UpdatesTooLong{}); err != nil {
 					c.log.Warn("forced updates catch-up after reconnect failed", zap.Error(err))
 				}
 			}()
@@ -266,21 +300,23 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 		},
 	}
 
+	relayDone := make(chan struct{})
 	go func() {
+		defer close(relayDone)
 		for {
 			select {
-			case <-ctx.Done():
+			case <-runCtx.Done():
 				return
 			case evt := <-c.mustDeliver:
 				select {
 				case c.updates <- evt:
-				case <-ctx.Done():
+				case <-runCtx.Done():
 					return
 				}
 			case evt := <-c.droppable:
 				select {
 				case c.updates <- evt:
-				case <-ctx.Done():
+				case <-runCtx.Done():
 					return
 				}
 			}
@@ -341,11 +377,6 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 	})
 	c.gotd.Store(tc)
 
-	// The connection runs under its own context so a log out - the person's,
-	// or a key Telegram dropped - can end it from wherever it is noticed, and
-	// the account is removed only once gotd has stopped (#254, #297).
-	runCtx, cancelRun := context.WithCancelCause(ctx)
-	defer cancelRun(nil)
 	c.loggedOut.arm(cancelRun)
 	c.recheck.arm(runCtx)
 
@@ -383,8 +414,11 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 			},
 		})
 	})
+	// End helper goroutines and any in-flight session recheck before waiting.
+	cancelRun(nil)
 	// A check still asking the main data centre ends with the connection.
 	c.recheck.wait()
+	<-relayDone
 	return c.loggedOut.outcome(c.runEnded(err))
 }
 

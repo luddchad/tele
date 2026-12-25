@@ -93,6 +93,9 @@ func NewHost(cfgStore *config.Store, key appkey.Key, log *zap.Logger, trace bool
 	}
 	acct, err := h.openNext()
 	if err != nil {
+		if tmpDir != "" {
+			_ = os.RemoveAll(tmpDir)
+		}
 		return nil, err
 	}
 	h.carryOverNotices(acct)

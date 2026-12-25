@@ -136,7 +136,8 @@ type SQLiteStore struct {
 	// above the read pointer. Keeps unread counting idempotent so a replayed or
 	// duplicated update cannot inflate the count. Session-only: the dialog list
 	// is authoritative on restart. See issue #189.
-	unreadMsgs map[int64]map[int]struct{}
+	unreadMsgs  map[int64]map[int]struct{}
+	unreadFloor map[int64]int
 	db         *sql.DB
 	log        *zap.Logger
 
@@ -271,6 +272,7 @@ func NewSQLite(path string, log *zap.Logger) (*SQLiteStore, error) {
 		unreadMentionMsgs:  make(map[int64]map[int]struct{}),
 		baselineUnread:     make(map[int64]int),
 		unreadMsgs:         make(map[int64]map[int]struct{}),
+		unreadFloor:        make(map[int64]int),
 		msgChat:            make(map[int]int64),
 		dirtyPersist:       make(map[int64]struct{}),
 		flushStop:          make(chan struct{}),

@@ -153,6 +153,7 @@ func (s *SQLiteStore) SetChat(chat domain.Chat) {
 	s.chats[chat.ID] = chat
 	s.baselineUnread[chat.ID] = chat.UnreadCount // dialog-list count is authoritative
 	delete(s.unreadMsgs, chat.ID)                // its messages are already inside that count
+	delete(s.unreadFloor, chat.ID)
 	delete(s.unreadReactionMsgs, chat.ID)        // server count is authoritative; drop stale session tracking
 	delete(s.unreadMentionMsgs, chat.ID)         // same: mention count comes fresh from the dialog list
 	s.orderDirty = true                          // title/pin/last-message may change ordering
@@ -226,6 +227,9 @@ func (s *SQLiteStore) UpdateChatReadMaxID(chatID int64, maxID int) bool {
 		if id <= maxID {
 			delete(s.unreadMsgs[chatID], id)
 		}
+	}
+	if maxID >= s.unreadFloor[chatID] {
+		delete(s.unreadFloor, chatID)
 	}
 	switch {
 	case chat.LastMessage != nil && maxID >= chat.LastMessage.ID:

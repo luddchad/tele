@@ -228,9 +228,7 @@ type SendMediaParams struct {
 func (c *GotdClient) SendMedia(ctx context.Context, p SendMediaParams) (int, error) {
 	realID, err := c.sendMediaRPC(ctx, p)
 	if realID != 0 {
-		c.suppressMu.Lock()
-		c.suppressIDs[realID] = struct{}{}
-		c.suppressMu.Unlock()
+		c.recordSuppressID(realID)
 	}
 	return realID, err
 }
