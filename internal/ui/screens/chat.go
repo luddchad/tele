@@ -548,6 +548,10 @@ func (m *ChatModel) SelectedMessageVideoSticker() (domain.DocumentRef, bool) {
 	return m.msgList.SelectedMessageVideoSticker()
 }
 
+func (m *ChatModel) SelectedMessagePoll() (int, *domain.Poll, bool) {
+	return m.msgList.SelectedMessagePoll()
+}
+
 func (m *ChatModel) SelectedMessagePhoto() (domain.PhotoRef, bool) {
 	return m.msgList.SelectedMessagePhoto()
 }

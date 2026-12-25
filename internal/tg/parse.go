@@ -194,6 +194,8 @@ func classifyMedia(media tg.MessageMediaClass) *domain.MediaRef {
 		return classifyDocument(m)
 	case *tg.MessageMediaGeo, *tg.MessageMediaGeoLive, *tg.MessageMediaVenue:
 		return &domain.MediaRef{Kind: domain.MediaLocation}
+	case *tg.MessageMediaPoll:
+		return &domain.MediaRef{Kind: domain.MediaPoll}
 	case nil, *tg.MessageMediaEmpty:
 		return nil
 	case *tg.MessageMediaWebPage:
@@ -208,7 +210,6 @@ func classifyMedia(media tg.MessageMediaClass) *domain.MediaRef {
 // unsupportedNouns names the content tele cannot draw, by constructor. A
 // constructor missing here is still named, as "media" (#344).
 var unsupportedNouns = map[uint32]string{
-	tg.MessageMediaPollTypeID:            "poll",
 	tg.MessageMediaContactTypeID:         "contact",
 	tg.MessageMediaDiceTypeID:            "dice",
 	tg.MessageMediaGameTypeID:            "game",
@@ -359,6 +360,9 @@ func convertWrittenMessage(msg *tg.Message, chatID int64) domain.Message {
 	out.Mentioned = msg.Mentioned
 	out.GroupedID = msg.GroupedID
 	out.Media = classifyMedia(msg.Media)
+	if pm, ok := msg.Media.(*tg.MessageMediaPoll); ok {
+		out.Poll = convertPoll(pm)
+	}
 	out.ReplyToMsgID, out.TopicID = replyPlace(msg.ReplyTo)
 	// The two travel together and mean different things. edit_date is when the
 	// message was last edited; edit_hide is Telegram asking that it be shown as

@@ -35,6 +35,8 @@ func (r MediaRef) Label() string {
 		return strings.TrimSpace("file " + r.FileName)
 	case MediaLocation:
 		return "location"
+	case MediaPoll:
+		return "poll"
 	case MediaUnsupported:
 		fallthrough
 	default:

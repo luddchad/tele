@@ -114,6 +114,16 @@ func mediaOf(msg domain.Message, kind domain.MediaKind) domain.Message {
 		ref.Size = 4 * 1024 * 1024
 	case domain.MediaAudio:
 		ref.Title, ref.Performer = "Sonata", "Someone"
+	case domain.MediaPoll:
+		msg.Poll = &domain.Poll{
+			ID:       1,
+			Question: "Best editor?",
+			Options: []domain.PollOption{
+				{Text: "Vim", Option: []byte("0"), Voters: 3, Chosen: true},
+				{Text: "Emacs", Option: []byte("1"), Voters: 1},
+			},
+			TotalVoters: 4,
+		}
 	}
 	msg.Media = ref
 	msg.Text = ""

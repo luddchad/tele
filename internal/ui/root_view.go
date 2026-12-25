@@ -179,6 +179,9 @@ func (m RootModel) View() tea.View {
 		if m.pinnedPicker != nil {
 			content = overlayCenter(dimBackground(content), m.pinnedPicker.View(), m.width, m.height)
 		}
+		if m.pollModal != nil {
+			content = overlayCenter(dimBackground(content), m.pollModal.View(), m.width, m.height)
+		}
 		if m.videoPlayer != nil {
 			// Overlay the modal over the chat using integer geometry (the chat's
 			// Kitty placeholders defeat lipgloss-based stamping).

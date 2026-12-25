@@ -164,6 +164,9 @@ func (r *recorder) ClickBotButton(_ context.Context, chatID int64, msgID int, da
 	err := r.took("ClickBotButton", chatID, msgID, data)
 	return result[domain.BotCallbackAnswer](r, "ClickBotButton", 0), err
 }
+func (r *recorder) VotePoll(_ context.Context, chatID int64, msgID int, options [][]byte) error {
+	return r.took("VotePoll", chatID, msgID, options)
+}
 func (r *recorder) Forward(_ context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return r.took("Forward", fromChatID, target, msgIDs, comment)
 }

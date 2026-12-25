@@ -27,6 +27,7 @@ var addressFields = []string{"AccessHash", "FileReference"}
 var notAddresses = map[string]bool{
 	"MediaRef.Waveform": true, // the voice note's amplitudes, drawn by the client
 	"BotButton.Data":    true, // opaque bot callback payload sent back when pressed
+	"PollOption.Option": true, // opaque poll option ID sent back when voting
 }
 
 // Nothing that can reach a client carries an address out. The test walks every

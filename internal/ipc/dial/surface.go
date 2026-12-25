@@ -128,6 +128,10 @@ func (a *Attachment) ClickBotButton(ctx context.Context, chatID int64, msgID int
 	return ask[domain.BotCallbackAnswer](a, ctx, "ClickBotButton", chatID, msgID, data)
 }
 
+func (a *Attachment) VotePoll(ctx context.Context, chatID int64, msgID int, options [][]byte) error {
+	return do(a, ctx, "VotePoll", chatID, msgID, options)
+}
+
 func (a *Attachment) Forward(ctx context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return do(a, ctx, "Forward", fromChatID, target, msgIDs, comment)
 }

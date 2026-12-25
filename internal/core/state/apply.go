@@ -30,6 +30,8 @@ func Apply(s *State, evt store.Event) (Change, bool) {
 		return s.ApplyDraft(evt.ChatID, evt.TopicID, evt.Draft)
 	case store.EventTyping:
 		return s.ApplyTyping(evt.ChatID, evt.TopicID, evt.TypingAction)
+	case store.EventPollUpdate:
+		return s.ApplyPollUpdate(evt.PollID, evt.Poll)
 	}
 	return Change{}, false
 }

@@ -57,6 +57,8 @@ type Surface interface {
 	// did not keep the reaction; the set it did keep is already on its way.
 	SendReaction(ctx context.Context, chatID int64, msgID int, emoji string) (kept bool, err error)
 	ClickBotButton(ctx context.Context, chatID int64, msgID int, data []byte) (domain.BotCallbackAnswer, error)
+	// VotePoll casts or retracts a vote in a poll/quiz message.
+	VotePoll(ctx context.Context, chatID int64, msgID int, options [][]byte) error
 	Forward(ctx context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error
 	SetTyping(ctx context.Context, h domain.HistoryKey, action domain.TypingAction) error
 	SaveDraft(ctx context.Context, h domain.HistoryKey, text string) error

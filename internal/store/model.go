@@ -43,6 +43,8 @@ const (
 	// EventPinnedChanged reports that the pinned messages in Event.ChatID
 	// changed server-side.
 	EventPinnedChanged
+	// EventPollUpdate reports updated poll/quiz results for Event.PollID.
+	EventPollUpdate
 )
 
 type Event struct {
@@ -74,4 +76,7 @@ type Event struct {
 	// TopicID names the forum topic a draft or typing event is about, 0 when it
 	// is about the chat itself (#275).
 	TopicID int
+	// PollID and Poll carry the updated poll state for EventPollUpdate.
+	PollID int64
+	Poll   *domain.Poll
 }

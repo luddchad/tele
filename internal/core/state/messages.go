@@ -107,6 +107,19 @@ func (s *State) ApplyEditRestore(msg domain.Message) (Change, bool) {
 	return c, true
 }
 
+// ApplyPollUpdate merges an updated poll into its message and commits a change
+// so subscribed chat windows re-render with live vote counts.
+func (s *State) ApplyPollUpdate(pollID int64, update *domain.Poll) (Change, bool) {
+	chatID, msgID, ok := s.st.UpdatePoll(pollID, update)
+	if !ok {
+		return Change{}, false
+	}
+	msg, _ := s.st.Message(chatID, msgID)
+	c := Change{Kind: ChangeMessageEdited, ChatID: chatID, Message: msg, MsgID: msgID}
+	s.commit(c)
+	return c, true
+}
+
 // ApplyReactions records the current reaction set for a message and tracks
 // whether the chat's unread-reaction count moved. via names where the set came
 // from, for the reaction trace (#248).

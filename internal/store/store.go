@@ -93,6 +93,9 @@ type Store interface {
 	UpdateMessageRich(chatID int64, msgID int, rich *domain.RichMessage)
 	// UpdateMessageButtons replaces a message's bot keyboard rows. A nil clears them.
 	UpdateMessageButtons(chatID int64, msgID int, buttons []domain.BotButtonRow)
+	// UpdatePoll merges an updated poll definition/results into the loaded
+	// message matching pollID and reports its (chatID, msgID, found).
+	UpdatePoll(pollID int64, update *domain.Poll) (chatID int64, msgID int, ok bool)
 	// MarkMessageEdited records when a message was last edited and whether
 	// Telegram asked for the "edited" label to be hidden. It is separate from
 	// the text write because a hidden edit changes the text without earning the

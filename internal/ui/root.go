@@ -126,6 +126,7 @@ type RootModel struct {
 	forumCursorPending bool
 	pinnedPicker     *components.PinnedPicker
 	pinnedSeq        int
+	pollModal        *components.PollModal
 	unreadMentionIDs []int
 	unreadMentionIdx int
 	unreadMentionSeq int

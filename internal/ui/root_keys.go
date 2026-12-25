@@ -252,6 +252,23 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.pollModal != nil {
+		newModal, res := m.pollModal.Update(msg)
+		if !res.Open {
+			chatID, msgID := m.pollModal.ChatID(), m.pollModal.MsgID()
+			m.pollModal = nil
+			if res.Retract {
+				return m, m.votePollCmd(chatID, msgID, nil)
+			}
+			if res.Submit {
+				return m, m.votePollCmd(chatID, msgID, res.Options)
+			}
+			return m, nil
+		}
+		m.pollModal = newModal
+		return m, nil
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -452,6 +469,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.chatMsgs = nil
 		m.pinnedPicker = nil
 		m.pinnedSeq++
+		m.pollModal = nil
 		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
@@ -622,6 +640,9 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if m.chat != nil {
+			if _, _, ok := m.chat.SelectedMessagePoll(); ok {
+				return m.openPollModal()
+			}
 			btns := m.chat.SelectedMessageButtonTargets()
 			switch len(btns) {
 			case 1:

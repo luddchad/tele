@@ -168,10 +168,14 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 		}
 	}
 
-	// Ensure bubble is wide enough for a media placeholder label.
+	// Ensure bubble is wide enough for a media placeholder label or poll.
 	// Measured with lipgloss.Width so wide emoji match placeholderLine's padding.
 	if msg.Media != nil {
-		if w := lipgloss.Width(placeholderFor(msg.Media)); w > actualW {
+		if msg.Media.Kind == domain.MediaPoll && msg.Poll != nil {
+			if w := measurePollWidth(msg.Poll, maxContentW); w > actualW {
+				actualW = w
+			}
+		} else if w := lipgloss.Width(placeholderFor(msg.Media)); w > actualW {
 			actualW = min(w, maxContentW)
 		}
 	}
@@ -420,6 +424,11 @@ func (ml *MessageList) bubbleContentLinesWithButtons(msg domain.Message, m bubbl
 			}
 			if overlay := ml.overlayLabelFor(msg); overlay != "" {
 				sideLines = append(sideLines, labelLine(overlay, actualW, b, bs))
+			}
+		case msg.Media.Kind == domain.MediaPoll && msg.Poll != nil:
+			for _, pl := range renderPollLines(msg.Poll, actualW) {
+				pl += theme.PadTo(lipgloss.Width(pl), actualW)
+				sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+pl+theme.Pad(1)+bs.Render(b.Right))
 			}
 		case msg.Media.Kind == domain.MediaVoice && msg.Document != nil &&
 			msg.Document.ID == ml.playingVoiceID:

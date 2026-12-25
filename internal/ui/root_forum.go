@@ -133,6 +133,7 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	m.currentChatID, m.currentTopicID = h.ChatID, h.TopicID
 	m.closeInlinePopup()
 	m.pinnedPicker = nil
+	m.pollModal = nil
 	m.resetUnreadMentions()
 	m.stopGifAnim()
 	// Drop decoded GIF frames from the previous chat; they are large (up to

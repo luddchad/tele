@@ -255,6 +255,8 @@ func placeholderFor(m *domain.MediaRef) string {
 		return fileLabel(m)
 	case domain.MediaLocation:
 		return "📍 location"
+	case domain.MediaPoll:
+		return "📊 poll"
 	case domain.MediaUnsupported:
 		fallthrough
 	default:

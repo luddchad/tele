@@ -190,6 +190,15 @@ func (ml *MessageList) SelectedMessageVideoSticker() (domain.DocumentRef, bool) 
 	return domain.DocumentRef{}, false
 }
 
+// SelectedMessagePoll returns the message ID and Poll for the selected message
+// when it is a poll or quiz.
+func (ml *MessageList) SelectedMessagePoll() (int, *domain.Poll, bool) {
+	if msg := ml.computeSelectedMsg(); msg != nil && msg.Poll != nil {
+		return msg.ID, msg.Poll, true
+	}
+	return 0, nil, false
+}
+
 // SelectedMessagePhoto returns the full PhotoRef of the selected message when it
 // is a photo, for saving to disk at full quality.
 func (ml *MessageList) SelectedMessagePhoto() (domain.PhotoRef, bool) {

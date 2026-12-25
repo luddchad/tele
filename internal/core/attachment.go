@@ -357,6 +357,12 @@ func (a *Attachment) ClickBotButton(ctx context.Context, chatID int64, msgID int
 	})
 }
 
+func (a *Attachment) VotePoll(ctx context.Context, chatID int64, msgID int, options [][]byte) error {
+	return do(a, ctx, func(ctx context.Context, s *seat) error {
+		return s.VotePoll(ctx, chatID, msgID, options)
+	})
+}
+
 func (a *Attachment) Forward(ctx context.Context, fromChatID int64, target domain.HistoryKey, msgIDs []int, comment string) error {
 	return do(a, ctx, func(ctx context.Context, s *seat) error { return s.Forward(ctx, fromChatID, target, msgIDs, comment) })
 }

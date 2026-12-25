@@ -573,7 +573,6 @@ func TestConvertMessage_NamesTheContentItCannotDraw(t *testing.T) {
 		media tg.MessageMediaClass
 		noun  string
 	}{
-		{&tg.MessageMediaPoll{}, "poll"},
 		{&tg.MessageMediaContact{}, "contact"},
 		{&tg.MessageMediaDice{}, "dice"},
 		{&tg.MessageMediaGame{}, "game"},

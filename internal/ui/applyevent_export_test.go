@@ -511,6 +511,10 @@ func (o *testOwner) ClickBotButton(_ context.Context, _ int64, _ int, data []byt
 	return domain.BotCallbackAnswer{Message: "Clicked " + string(data)}, nil
 }
 
+func (o *testOwner) VotePoll(_ context.Context, _ int64, _ int, _ [][]byte) error {
+	return o.cmdErr
+}
+
 func (o *testOwner) SendReaction(_ context.Context, chatID int64, msgID int, emoji string) (bool, error) {
 	msg, ok := o.messageByID(chatID, msgID)
 	if !ok {

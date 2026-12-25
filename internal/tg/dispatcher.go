@@ -195,6 +195,17 @@ func setupDispatcher(
 		}
 		return nil
 	})
+	dispatcher.OnMessagePoll(func(ctx context.Context, _ tg.Entities, upd *tg.UpdateMessagePoll) error {
+		pollID, poll := convertPollUpdate(upd)
+		if pollID == 0 || poll == nil {
+			return nil
+		}
+		select {
+		case mustDeliver <- store.Event{Kind: store.EventPollUpdate, PollID: pollID, Poll: poll}:
+		case <-ctx.Done():
+		}
+		return nil
+	})
 
 	// handleEditMessage converts an edited message and emits EventEditMessage.
 	// Shared by UpdateEditMessage (users/basic groups) and UpdateEditChannelMessage

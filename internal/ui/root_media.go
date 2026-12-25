@@ -86,6 +86,11 @@ func openURLCmd(url string) tea.Cmd {
 // there is no openable target, opens directly for a single target, or presents
 // the picker when several targets compete (media plus links).
 func (m RootModel) handleOpen() (tea.Model, tea.Cmd) {
+	if m.chat != nil {
+		if _, _, ok := m.chat.SelectedMessagePoll(); ok {
+			return m.openPollModal()
+		}
+	}
 	targets := m.chat.SelectedMessageOpenTargets()
 	switch len(targets) {
 	case 0:

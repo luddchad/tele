@@ -55,6 +55,9 @@ type ownerStub struct {
 	reactionNotKept bool
 	// pinnedMessages / unreadMentions are returned by their queries.
 	unreadMentions []int
+	// votedOptions records the last VotePoll submission.
+	votedOptions [][]byte
+	votedMsgID   int
 	// participants is what the mention query answers with.
 	participants []domain.ChatMember
 
@@ -485,6 +488,13 @@ func (o *ownerStub) ClickBotButton(_ context.Context, chatID int64, msgID int, d
 		return domain.BotCallbackAnswer{}, o.err
 	}
 	return domain.BotCallbackAnswer{Message: "Clicked " + string(data)}, nil
+}
+
+func (o *ownerStub) VotePoll(_ context.Context, chatID int64, msgID int, options [][]byte) error {
+	o.calls = append(o.calls, cmdCall{name: "VotePoll", chatID: chatID})
+	o.votedMsgID = msgID
+	o.votedOptions = options
+	return o.err
 }
 
 func (o *ownerStub) DeleteMessages(_ context.Context, chatID int64, msgIDs []int, _ bool) error {

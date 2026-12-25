@@ -113,12 +113,9 @@ func (ml *MessageList) msgHeight(msg domain.Message) int {
 	}
 
 	if msg.Media != nil {
-		// Reserve the full image footprint as soon as the image bytes are known,
-		// regardless of whether a Kitty placement has been transmitted yet. The
-		// renderer draws a full-height placeholder box until the image is ready,
-		// so the rendered height always equals this reserved height: no hidden
-		// tail (issue #115) and no scroll jump when the placement lands.
-		if id, ok := ml.PreviewImageID(msg); ok {
+		if msg.Media.Kind == domain.MediaPoll && msg.Poll != nil {
+			h += len(renderPollLines(msg.Poll, ml.measureBubble(msg).actualW))
+		} else if id, ok := ml.PreviewImageID(msg); ok {
 			if img, has := ml.cachedImage(id); has {
 				b := img.Bounds()
 				_, rows := ml.mediaBox(msg, b.Dx(), b.Dy())

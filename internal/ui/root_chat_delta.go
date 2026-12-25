@@ -280,6 +280,9 @@ func (m RootModel) handleChatDelta(d *project.HistoryDelta) (RootModel, tea.Cmd)
 				break
 			}
 		}
+		if m.pollModal != nil && m.pollModal.ChatID() == d.Message.ChatID && m.pollModal.MsgID() == d.Message.ID && d.Message.Poll != nil {
+			m.pollModal.SetPoll(d.Message.Poll)
+		}
 		m.chat.SetMessagesKeepScroll(m.chatMsgs)
 		// A replaced media reference arrives here and nowhere else: the fetch
 		// that failed is what made the owner refresh it, so without this the

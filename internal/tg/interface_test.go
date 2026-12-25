@@ -162,6 +162,10 @@ func (m *mockClient) ClickBotButton(_ context.Context, _ domain.Peer, _ int, _ [
 	return domain.BotCallbackAnswer{}, nil
 }
 
+func (m *mockClient) SendVote(_ context.Context, _ domain.Peer, _ int, _ [][]byte) (*domain.Poll, error) {
+	return nil, nil
+}
+
 func (m *mockClient) SetTyping(_ context.Context, _ domain.Peer, _ int, _ domain.TypingAction) error {
 	return nil
 }

@@ -742,6 +742,74 @@ func (s *SQLiteStore) UpdateMessageButtons(chatID int64, msgID int, buttons []do
 	s.markMsgDirtyLocked(chatID, msgID)
 }
 
+// UpdatePoll merges updated poll/quiz metadata and vote counts into the loaded
+// message holding pollID. When update.Min is true, existing Chosen flags are
+// preserved for matching option bytes.
+func (s *SQLiteStore) UpdatePoll(pollID int64, update *domain.Poll) (int64, int, bool) {
+	if pollID == 0 || update == nil {
+		return 0, 0, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for h, msgs := range s.messages {
+		for i := range msgs {
+			cur := msgs[i].Poll
+			if cur == nil || cur.ID != pollID {
+				continue
+			}
+			merged := *cur
+			merged.Options = make([]domain.PollOption, len(cur.Options))
+			copy(merged.Options, cur.Options)
+			if update.Question != "" && len(update.Options) > 0 {
+				merged.Question = update.Question
+				merged.Closed = update.Closed
+				merged.PublicVoters = update.PublicVoters
+				merged.MultipleChoice = update.MultipleChoice
+				merged.Quiz = update.Quiz
+				next := make([]domain.PollOption, len(update.Options))
+				for j, opt := range update.Options {
+					if update.Min {
+						for _, old := range cur.Options {
+							if string(old.Option) == string(opt.Option) {
+								opt.Chosen = old.Chosen
+								break
+							}
+						}
+					}
+					next[j] = opt
+				}
+				merged.Options = next
+			} else if len(update.Options) > 0 {
+				for _, u := range update.Options {
+					for j := range merged.Options {
+						if string(merged.Options[j].Option) == string(u.Option) {
+							merged.Options[j].Voters = u.Voters
+							merged.Options[j].Correct = u.Correct
+							if !update.Min {
+								merged.Options[j].Chosen = u.Chosen
+							}
+							break
+						}
+					}
+				}
+			}
+			if update.TotalVoters > 0 || !update.Min {
+				merged.TotalVoters = update.TotalVoters
+			}
+			if update.Solution != "" {
+				merged.Solution = update.Solution
+			}
+			if update.Closed {
+				merged.Closed = true
+			}
+			s.messages[h][i].Poll = &merged
+			s.markMsgDirtyLocked(msgs[i].ChatID, msgs[i].ID)
+			return msgs[i].ChatID, msgs[i].ID, true
+		}
+	}
+	return 0, 0, false
+}
+
 // MarkMessageEdited records the edit time and whether the label is hidden.
 func (s *SQLiteStore) MarkMessageEdited(chatID int64, msgID int, editDate time.Time, hidden bool) {
 	s.mu.Lock()

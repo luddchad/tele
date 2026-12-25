@@ -149,6 +149,7 @@ const (
 	MediaFile
 	MediaLocation
 	MediaUnsupported // content tele cannot draw; Noun says what it is
+	MediaPoll
 
 	// MediaKindCount is not a kind. It bounds the enum so the canvas scan can
 	// walk every one of them, which is what keeps a kind added above this line
@@ -423,9 +424,34 @@ type Message struct {
 	Forward   *ForwardInfo // nil if not forwarded
 	// Buttons holds inline or reply keyboard rows attached by a bot.
 	Buttons []BotButtonRow `json:"Buttons,omitempty"`
+	// Poll holds a poll or quiz attached to the message.
+	Poll *Poll `json:"Poll,omitempty"`
 	// LocalMedia describes the files of a queued media send. Set only on the
 	// bubble a client draws for an outbox entry; nil for real messages.
 	LocalMedia *LocalMedia
+}
+
+// Poll represents a Telegram poll or quiz message.
+type Poll struct {
+	ID             int64        `json:"ID"`
+	Question       string       `json:"Question"`
+	Options        []PollOption `json:"Options,omitempty"`
+	Closed         bool         `json:"Closed,omitempty"`
+	PublicVoters   bool         `json:"PublicVoters,omitempty"`
+	MultipleChoice bool         `json:"MultipleChoice,omitempty"`
+	Quiz           bool         `json:"Quiz,omitempty"`
+	TotalVoters    int          `json:"TotalVoters,omitempty"`
+	Solution       string       `json:"Solution,omitempty"`
+	Min            bool         `json:"-"`
+}
+
+// PollOption is one answer option in a Poll.
+type PollOption struct {
+	Text    string `json:"Text"`
+	Option  []byte `json:"Option"`
+	Voters  int    `json:"Voters,omitempty"`
+	Chosen  bool   `json:"Chosen,omitempty"`
+	Correct bool   `json:"Correct,omitempty"`
 }
 
 // ShowsEdited reports whether the message carries the "edited" mark. Being

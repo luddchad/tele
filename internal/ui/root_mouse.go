@@ -52,7 +52,7 @@ func (m RootModel) mouseBlocked() bool {
 	}
 	return m.chatPicker != nil || m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
 		m.chatMenu != nil || m.reactionPicker != nil || m.stickerPicker != nil || m.photoViewer != nil ||
-		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil || m.pinnedPicker != nil
+		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil || m.pinnedPicker != nil || m.pollModal != nil
 }
 
 // handleMouse dispatches wheel and left-click events to the pane under the cursor.
