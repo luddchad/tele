@@ -58,6 +58,8 @@ type ownerStub struct {
 	// votedOptions records the last VotePoll submission.
 	votedOptions [][]byte
 	votedMsgID   int
+	// chatInfos is what GetChatInfo returns.
+	chatInfos map[int64]domain.ChatInfo
 	// participants is what the mention query answers with.
 	participants []domain.ChatMember
 
@@ -292,6 +294,20 @@ func (o *ownerStub) FolderFilters(_ context.Context) ([]domain.FolderFilter, err
 func (o *ownerStub) GetParticipants(_ context.Context, chatID int64) ([]domain.ChatMember, error) {
 	o.calls = append(o.calls, cmdCall{name: "GetParticipants", chatID: chatID})
 	return o.participants, o.err
+}
+
+func (o *ownerStub) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo, error) {
+	o.calls = append(o.calls, cmdCall{name: "GetChatInfo", chatID: chatID})
+	if o.err != nil {
+		return domain.ChatInfo{}, o.err
+	}
+	if info, ok := o.chatInfos[chatID]; ok {
+		return info, nil
+	}
+	if c, ok := o.state.Store().GetChat(chatID); ok {
+		return domain.ChatInfo{ChatID: c.ID, Title: c.Title, Username: c.Username, PeerType: c.Peer.Type, IsMuted: c.IsMuted, IsForum: c.IsForum}, nil
+	}
+	return domain.ChatInfo{ChatID: chatID}, nil
 }
 
 // KnownUser mirrors the real owner: it answers from the dialog when the test

@@ -127,6 +127,8 @@ type RootModel struct {
 	pinnedPicker     *components.PinnedPicker
 	pinnedSeq        int
 	pollModal        *components.PollModal
+	chatInfo         *components.ChatInfo
+	chatInfoAsk      int
 	unreadMentionIDs []int
 	unreadMentionIdx int
 	unreadMentionSeq int
@@ -641,6 +643,10 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handlePinnedLoaded(msg)
 	case unreadMentionsLoadedMsg:
 		return m.handleUnreadMentionsLoaded(msg)
+	case chatInfoLoadedMsg:
+		return m.handleChatInfoLoaded(msg)
+	case components.OpenChatInfoRequest:
+		return m.openChatInfo(msg.ChatID, msg.Title, true)
 	case core.Typing:
 		return m.handleTyping(msg)
 	case screens.SendMsgRequest:

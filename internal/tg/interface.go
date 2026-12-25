@@ -82,6 +82,9 @@ type Client interface {
 	SendMessage(ctx context.Context, peer domain.Peer, text string, replyToMsgID, topicID int, entities []domain.MessageEntity, randomID int64) (domain.Message, error)
 	// GetParticipants returns mention candidates for a group/channel peer.
 	GetParticipants(ctx context.Context, peer domain.Peer) ([]domain.ChatMember, error)
+	// GetChatInfo fetches metadata (description, counts, invite link, members)
+	// for a group, supergroup, or channel.
+	GetChatInfo(ctx context.Context, peer domain.Peer) (domain.ChatInfo, error)
 	// GetUser fetches a user's full profile. The address carries how the person
 	// is reachable — a stored access hash, or a message they wrote — because a
 	// user met only in a group has no hash anywhere on this account (#222).

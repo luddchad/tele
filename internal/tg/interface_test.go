@@ -98,6 +98,10 @@ func (m *mockClient) GetParticipants(_ context.Context, _ domain.Peer) ([]domain
 	return nil, nil
 }
 
+func (m *mockClient) GetChatInfo(_ context.Context, peer domain.Peer) (domain.ChatInfo, error) {
+	return domain.ChatInfo{ChatID: peer.ID, PeerType: peer.Type}, nil
+}
+
 func (m *mockClient) GetUser(_ context.Context, _ internaltg.UserAddress) (internaltg.FullUser, error) {
 	return internaltg.FullUser{}, nil
 }

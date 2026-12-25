@@ -240,6 +240,10 @@ func (a *Attachment) GetParticipants(ctx context.Context, chatID int64) ([]domai
 	return ask[[]domain.ChatMember](a, ctx, "GetParticipants", chatID)
 }
 
+func (a *Attachment) GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error) {
+	return ask[domain.ChatInfo](a, ctx, "GetChatInfo", chatID)
+}
+
 func (a *Attachment) KnownUser(ctx context.Context, userID int64) (domain.User, bool, error) {
 	return ask2[domain.User, bool](a, ctx, "KnownUser", userID)
 }

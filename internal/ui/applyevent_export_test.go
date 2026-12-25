@@ -305,6 +305,16 @@ func (o *testOwner) GetParticipants(_ context.Context, _ int64) ([]domain.ChatMe
 	return o.participants, o.cmdErr
 }
 
+func (o *testOwner) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo, error) {
+	if o.cmdErr != nil {
+		return domain.ChatInfo{}, o.cmdErr
+	}
+	if c, ok := o.state.Store().GetChat(chatID); ok {
+		return domain.ChatInfo{ChatID: c.ID, Title: c.Title, Username: c.Username, PeerType: c.Peer.Type, IsMuted: c.IsMuted, IsForum: c.IsForum}, nil
+	}
+	return domain.ChatInfo{ChatID: chatID}, nil
+}
+
 // KnownUser answers from the dialog, like the real owner, so a chat in the
 // store is enough for a test to open a profile on. knownUsers overrides it for
 // a person the store holds no chat for.

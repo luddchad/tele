@@ -507,6 +507,10 @@ func (a *Attachment) GetParticipants(ctx context.Context, chatID int64) ([]domai
 	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.ChatMember, error) { return s.GetParticipants(ctx, chatID) })
 }
 
+func (a *Attachment) GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (domain.ChatInfo, error) { return s.GetChatInfo(ctx, chatID) })
+}
+
 func (a *Attachment) KnownUser(ctx context.Context, userID int64) (domain.User, bool, error) {
 	type found struct {
 		user domain.User

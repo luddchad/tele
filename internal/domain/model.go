@@ -454,6 +454,21 @@ type PollOption struct {
 	Correct bool   `json:"Correct,omitempty"`
 }
 
+// ChatInfo holds full metadata for a group, supergroup, or channel overlay.
+type ChatInfo struct {
+	ChatID       int64
+	Title        string
+	Username     string
+	PeerType     PeerType
+	Description  string
+	MembersCount int
+	OnlineCount  int
+	InviteLink   string
+	IsMuted      bool
+	IsForum      bool
+	Members      []ChatMember
+}
+
 // ShowsEdited reports whether the message carries the "edited" mark. Being
 // edited and being labelled as edited are two different facts: Telegram hides
 // the label on a reaction bump and on a bot rewriting its own message, and asks

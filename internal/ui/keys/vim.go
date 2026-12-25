@@ -76,6 +76,7 @@ const (
 	// Profile actions (#222). ActionShowProfile opens the overlay from wherever
 	// a user id is in hand; the rest are the overlay's own.
 	ActionShowProfile  Action = "show_profile"
+	ActionShowChatInfo Action = "show_chat_info"
 	ActionOpenChat     Action = "open_chat"
 	ActionCopyUsername Action = "copy_username"
 )

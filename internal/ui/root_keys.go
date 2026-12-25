@@ -269,6 +269,13 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.chatInfo != nil {
+		chatID, title := m.chatInfo.ChatID(), m.chatInfo.Title()
+		newInfo, res := m.chatInfo.Update(msg)
+		m.chatInfo = newInfo
+		return m.handleChatInfoResult(res, chatID, title)
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -413,6 +420,9 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return next, cmd
 		}
 		if action == keys.ActionShowProfile {
+			if row, ok := m.chatList.CursorChat(); ok && !row.IsUser {
+				return m.openChatInfo(row.ID, row.Title, true)
+			}
 			return m.openProfile(m.profileTargetUserID())
 		}
 		if action == keys.ActionOpenContextMenu {
@@ -470,6 +480,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.pinnedPicker = nil
 		m.pinnedSeq++
 		m.pollModal = nil
+		m.chatInfo = nil
 		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
@@ -568,7 +579,21 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// The author of the selected message, falling back to the person on the
 	// other side of a private chat when the selection names nobody else.
 	if action == keys.ActionShowProfile && m.focus == FocusChat {
-		return m.openProfile(m.profileTargetUserID())
+		if uid := m.profileTargetUserID(); uid != 0 {
+			return m.openProfile(uid)
+		}
+		if m.currentChatID != 0 && m.chat != nil && m.chat.PeerUserID() == 0 {
+			return m.openChatInfo(m.currentChatID, "", false)
+		}
+		return m, nil
+	}
+
+	if action == keys.ActionShowChatInfo && m.focus == FocusChat {
+		if m.currentChatID != 0 && m.chat != nil && m.chat.PeerUserID() == 0 {
+			return m.openChatInfo(m.currentChatID, "", false)
+		}
+		m.statusBar.SetStatus("Chat info is for groups and channels")
+		return m, nil
 	}
 
 	if action == keys.ActionAttach && m.focus == FocusChat {

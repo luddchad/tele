@@ -34,6 +34,10 @@ type ToggleArchiveRequest struct {
 	ChatID   int64
 	Archived bool
 }
+type OpenChatInfoRequest struct {
+	ChatID int64
+	Title  string
+}
 
 type chatMenuState int
 
@@ -138,9 +142,12 @@ func (cm *ChatContextMenu) mainItems() []menuItem {
 		items = append(items, menuItem{label: "Archive", action: keys.ActionArchive})
 	}
 	// A profile is a fact about a person, so the entry is there for a private
-	// chat and absent for a group or a channel (#222).
+	// chat and absent for a group or a channel (#222). Groups and channels get
+	// Chat info instead.
 	if cm.chat.IsUser {
 		items = append(items, menuItem{label: "Profile", action: keys.ActionShowProfile})
+	} else {
+		items = append(items, menuItem{label: "Chat info", action: keys.ActionShowChatInfo})
 	}
 	return items
 }
@@ -264,6 +271,9 @@ func (cm *ChatContextMenu) execute() (*ChatContextMenu, tea.Cmd) {
 		return nil, func() tea.Msg { return ToggleArchiveRequest{ChatID: chatID, Archived: false} }
 	case keys.ActionShowProfile:
 		return nil, func() tea.Msg { return OpenProfileRequest{UserID: chatID} }
+	case keys.ActionShowChatInfo:
+		title := cm.chat.Title
+		return nil, func() tea.Msg { return OpenChatInfoRequest{ChatID: chatID, Title: title} }
 	case keys.ActionCancel:
 		return nil, func() tea.Msg { return CloseContextMenuMsg{} }
 	}
