@@ -15,10 +15,11 @@ type PhotoReadyMsg struct {
 // ready to be decoded into frames. cached indicates the file lives in the
 // persistent media cache and must not be deleted after decoding.
 type gifFileReadyMsg struct {
-	docID  int64
-	msgID  int
-	path   string
-	cached bool
+	docID     int64
+	msgID     int
+	path      string
+	cached    bool
+	isSticker bool
 }
 
 // gifFramesReadyMsg carries the decoded frames of a GIF, ready to cache and loop.

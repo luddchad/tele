@@ -350,9 +350,14 @@ func (m RootModel) pendingDownloadCmds(msgs []domain.Message) tea.Cmd {
 			}
 		}
 		// Static WEBP stickers render inline (Kitty only); decode the full document.
-		if m.imageMode == media.ModeKitty && domain.IsStaticSticker(msg.Media, msg.Document) {
-			if !m.imageCache.Contains(msg.Document.ID) {
-				cmds = append(cmds, fetchStickerCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID))
+		// Animated/video stickers (.tgs/.webm) fetch their static thumbnail inline.
+		if m.imageMode == media.ModeKitty && msg.Media != nil && msg.Media.Kind == domain.MediaSticker && msg.Document != nil {
+			if domain.IsStaticSticker(msg.Media, msg.Document) {
+				if !m.imageCache.Contains(msg.Document.ID) {
+					cmds = append(cmds, fetchStickerCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID))
+				}
+			} else if msg.Document.ThumbSize != "" && !m.imageCache.Contains(msg.Document.ID) {
+				cmds = append(cmds, fetchVideoThumbCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID, false))
 			}
 		}
 	}

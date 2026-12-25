@@ -46,30 +46,39 @@ func (m *RootModel) updateGifLoadingSpinner() {
 	m.chat.SetGifLoading(loadingID, glyph)
 }
 
-// saveGifFileCmd fetches a GIF's full MP4 into the persistent media cache
-// (deduplicated via singleflight) and reports its path for decoding.
-func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, _ string) tea.Cmd {
+// saveGifFileCmd fetches a GIF's (or video sticker's) full file into the
+// persistent media cache (deduplicated via singleflight) and reports its path
+// for decoding.
+func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, _ string, isSticker bool) tea.Cmd {
 	return func() tea.Msg {
 		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
 		if err != nil {
 			return nil
 		}
-		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true}
+		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true, isSticker: isSticker}
 	}
 }
 
 // decodeGifCmd decodes a downloaded GIF temp file into frames sized to w×h px
 // and removes the temp file afterwards.
 func decodeGifCmd(ctx context.Context, docID int64, path string, w, h int) tea.Cmd {
-	return decodeGifFileCmd(ctx, docID, path, w, h, true)
+	return decodeGifFileCmd(ctx, docID, path, w, h, true, false)
 }
 
-func decodeGifFileCmd(ctx context.Context, docID int64, path string, w, h int, removeAfter bool) tea.Cmd {
+func decodeGifFileCmd(ctx context.Context, docID int64, path string, w, h int, removeAfter, isSticker bool) tea.Cmd {
 	return func() tea.Msg {
 		if removeAfter {
 			defer func() { _ = os.Remove(path) }()
 		}
-		frames, err := vmedia.DecodeAllFrames(ctx, path, w, h, gifFPS, gifMaxFrames)
+		var (
+			frames []image.Image
+			err    error
+		)
+		if isSticker {
+			frames, err = vmedia.DecodeStickerFrames(ctx, path, w, h, gifFPS, gifMaxFrames)
+		} else {
+			frames, err = vmedia.DecodeAllFrames(ctx, path, w, h, gifFPS, gifMaxFrames)
+		}
 		if err != nil || len(frames) == 0 {
 			return nil
 		}
@@ -105,22 +114,37 @@ func (m *RootModel) stopGifAnim() {
 	m.gifPayloadRows = 0
 }
 
+// selectedAnimatedMedia returns the selected GIF or WebM video sticker.
+func (m RootModel) selectedAnimatedMedia() (doc domain.DocumentRef, isSticker bool, ok bool) {
+	if m.chat == nil {
+		return domain.DocumentRef{}, false, false
+	}
+	if ref, ok := m.chat.SelectedMessageGIF(); ok {
+		return ref, false, true
+	}
+	if ref, ok := m.chat.SelectedMessageVideoSticker(); ok {
+		return ref, true, true
+	}
+	return domain.DocumentRef{}, false, false
+}
+
 // reconcileGifAnim is called whenever the selected message changes. It stops any
-// running animation and, if the new selection is a GIF (Kitty + ffmpeg), starts
-// (or kicks off downloading/decoding) its loop.
+// running animation and, if the new selection is a GIF or video sticker (Kitty
+// + ffmpeg), starts (or kicks off downloading/decoding) its loop.
 func (m RootModel) reconcileGifAnim() (RootModel, tea.Cmd) {
 	m.stopGifAnim()
 
 	if m.imageMode != media.ModeKitty || !vmedia.HasFFmpeg() || m.chat == nil {
 		return m, nil
 	}
-	ref, ok := m.chat.SelectedMessageGIF()
+	ref, isSticker, ok := m.selectedAnimatedMedia()
 	if !ok {
 		return m, nil
 	}
-	// Need the static thumbnail cached to size the decode (and it confirms the
-	// placement exists). If it isn't loaded yet, leave the gif static for now.
-	if !m.imageCache.Contains(ref.ID) {
+	// GIFs need the static thumbnail cached to size the decode (and it confirms
+	// the placement exists). Video stickers may lack a thumbnail and decode at
+	// a default sticker size.
+	if !isSticker && !m.imageCache.Contains(ref.ID) {
 		return m, nil
 	}
 
@@ -135,28 +159,28 @@ func (m RootModel) reconcileGifAnim() (RootModel, tea.Cmd) {
 	// Otherwise download the full file, then decode (handled by the msg chain).
 	m.gifActiveID = ref.ID
 	m.gifGen++
-	return m, saveGifFileCmd(m.ctx, m.owner, m.currentChatID, m.chat.SelectedMessageID(), ref.ID, m.tmpDir)
+	return m, saveGifFileCmd(m.ctx, m.owner, m.currentChatID, m.chat.SelectedMessageID(), ref.ID, m.tmpDir, isSticker)
 }
 
-// ensureGifAnimForSelection starts the GIF animation for the currently-selected
-// message when it is a GIF that isn't already active. Unlike reconcileGifAnim it
-// is idempotent for the active gif, so it is safe to call when a chat opens or a
-// thumbnail arrives — cases where the newest GIF is selected by default but no key
-// event fired. Returns a no-op when nothing needs to start.
+// ensureGifAnimForSelection starts the GIF or video sticker animation for the
+// currently-selected message when it isn't already active. Unlike
+// reconcileGifAnim it is idempotent for the active animation, so it is safe to
+// call when a chat opens or a thumbnail arrives — cases where the newest media
+// is selected by default but no key event fired.
 func (m RootModel) ensureGifAnimForSelection() (RootModel, tea.Cmd) {
 	if m.chat == nil {
 		return m, nil
 	}
-	ref, ok := m.chat.SelectedMessageGIF()
+	ref, _, ok := m.selectedAnimatedMedia()
 	if !ok || m.gifActiveID == ref.ID {
 		return m, nil
 	}
 	return m.reconcileGifAnim()
 }
 
-// handleGifFileReady decodes a freshly fetched GIF at its display pixel size
-// (avoiding per-frame CPU scaling on playback), unless the selection has
-// already moved on.
+// handleGifFileReady decodes a freshly fetched GIF or video sticker at its
+// display pixel size (avoiding per-frame CPU scaling on playback), unless the
+// selection has already moved on.
 func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) {
 	if m.gifActiveID != msg.docID {
 		if !msg.cached {
@@ -164,15 +188,16 @@ func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) 
 		}
 		return m, nil
 	}
-	thumb, ok := m.imageCache.Get(msg.docID)
-	if !ok {
+	w, h := 256, 256
+	if thumb, ok := m.imageCache.Get(msg.docID); ok {
+		b := thumb.Bounds()
+		w, h = b.Dx(), b.Dy()
+	} else if !msg.isSticker {
 		if !msg.cached {
 			_ = os.Remove(msg.path)
 		}
 		return m, nil
 	}
-	b := thumb.Bounds()
-	w, h := b.Dx(), b.Dy()
 	if m.chat != nil {
 		cols, rows := m.chat.MediaBoxForID(msg.docID, w, h)
 		if cw, ch := media.CellPx(); cw > 0 && ch > 0 && cols > 0 && rows > 0 {
@@ -183,13 +208,16 @@ func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) 
 			}
 		}
 	}
-	return m, decodeGifFileCmd(m.ctx, msg.docID, msg.path, w, h, !msg.cached)
+	return m, decodeGifFileCmd(m.ctx, msg.docID, msg.path, w, h, !msg.cached, msg.isSticker)
 }
 
 // handleGifFramesReady caches decoded frames and, if the gif is still the active
 // selection, starts the loop.
 func (m RootModel) handleGifFramesReady(msg gifFramesReadyMsg) (RootModel, tea.Cmd) {
 	m.gifFrames[msg.docID] = msg.frames
+	if len(msg.frames) > 0 && !m.imageCache.Contains(msg.docID) && m.chat != nil {
+		m.chat.SetImage(msg.docID, msg.frames[0])
+	}
 	if m.gifActiveID != msg.docID {
 		return m, nil
 	}
@@ -259,7 +287,7 @@ func (m RootModel) transmitGifFrameBehindCmd(photoID int64, frameIdx int, img im
 // GifFileReadyForTest runs saveGifFileCmd and returns the resulting document id
 // and saved path (ok=false if it did not produce a gifFileReadyMsg).
 func GifFileReadyForTest(o Owner, chatID int64, msgID int, docID int64, tmpDir string) (int64, string, bool) {
-	msg := saveGifFileCmd(context.Background(), o, chatID, msgID, docID, tmpDir)()
+	msg := saveGifFileCmd(context.Background(), o, chatID, msgID, docID, tmpDir, false)()
 	r, ok := msg.(gifFileReadyMsg)
 	if !ok {
 		return 0, "", false

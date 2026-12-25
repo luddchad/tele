@@ -171,6 +171,12 @@ func IsStaticSticker(m *MediaRef, d *DocumentRef) bool {
 		d != nil && d.MimeType == "image/webp"
 }
 
+// IsVideoSticker reports whether the media is a video sticker (.webm).
+func IsVideoSticker(m *MediaRef, d *DocumentRef) bool {
+	return m != nil && m.Kind == MediaSticker &&
+		d != nil && d.MimeType == "video/webm"
+}
+
 // StickerSetInfo identifies one sticker set, enough to list it in a picker and
 // then ask for its stickers (messages.getStickerSet). ID/AccessHash of zero
 // name the synthetic "Recent"/"Favorites" groups, which have no set to fetch.

@@ -299,10 +299,10 @@ func (ml *MessageList) PreviewImageID(msg domain.Message) (int64, bool) {
 		// video (Phase 2b animates the selected one).
 		return msg.Document.ID, true
 	case ml.imageMode == media.ModeKitty && msg.Media.Kind == domain.MediaSticker && msg.Document != nil &&
-		(msg.Document.MimeType == "image/webp" || msg.Document.ThumbSize != ""):
-		// A static WEBP decodes as its own full document; an animated sticker
-		// (.tgs/.webm, no decoder here) falls back to its ordinary document
-		// thumbnail instead.
+		(msg.Document.MimeType == "image/webp" || msg.Document.MimeType == "video/webm" || msg.Document.ThumbSize != ""):
+		// A static WEBP decodes as its own full document; a video .webm sticker
+		// animates in Kitty mode (and seeds frame 0 even without a thumb); a
+		// .tgs sticker falls back to its ordinary document thumbnail.
 		return msg.Document.ID, true
 	}
 	return 0, false

@@ -181,6 +181,15 @@ func (ml *MessageList) SelectedMessageGIF() (domain.DocumentRef, bool) {
 	return domain.DocumentRef{}, false
 }
 
+// SelectedMessageVideoSticker returns the document ref of the selected message
+// when it is a WebM video sticker, for inline looping playback.
+func (ml *MessageList) SelectedMessageVideoSticker() (domain.DocumentRef, bool) {
+	if msg := ml.computeSelectedMsg(); msg != nil && domain.IsVideoSticker(msg.Media, msg.Document) {
+		return *msg.Document, true
+	}
+	return domain.DocumentRef{}, false
+}
+
 // SelectedMessagePhoto returns the full PhotoRef of the selected message when it
 // is a photo, for saving to disk at full quality.
 func (ml *MessageList) SelectedMessagePhoto() (domain.PhotoRef, bool) {

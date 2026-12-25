@@ -139,10 +139,55 @@ func (fs *FrameSource) Close() error {
 // into memory. Intended for short GIF loops that play from memory without a live
 // ffmpeg process. It returns the decode error, if any.
 func DecodeAllFrames(ctx context.Context, path string, w, h, fps, maxFrames int) ([]image.Image, error) {
-	fs, err := OpenFrameSource(ctx, path, w, h, fps)
+	return decodeFramesWithInputArgs(ctx, nil, path, w, h, fps, maxFrames)
+}
+
+// DecodeStickerFrames decodes a WebM video sticker with alpha preserved when
+// libvpx-vp9 is available, falling back cleanly to DecodeAllFrames otherwise.
+func DecodeStickerFrames(ctx context.Context, path string, w, h, fps, maxFrames int) ([]image.Image, error) {
+	frames, err := decodeFramesWithInputArgs(ctx, []string{"-c:v", "libvpx-vp9"}, path, w, h, fps, maxFrames)
+	if err == nil && len(frames) > 0 {
+		return frames, nil
+	}
+	return DecodeAllFrames(ctx, path, w, h, fps, maxFrames)
+}
+
+func decodeFramesWithInputArgs(ctx context.Context, inputArgs []string, path string, w, h, fps, maxFrames int) ([]image.Image, error) {
+	cctx, cancel := context.WithCancel(ctx)
+	args := append(playbackInput(path),
+		"-nostdin",
+		"-loglevel", "error",
+		"-probesize", "524288",
+		"-analyzeduration", "500000",
+		"-threads", "0",
+	)
+	args = append(args, inputArgs...)
+	args = append(args,
+		"-i", path,
+		"-an",
+		"-vf", fmt.Sprintf("scale=%d:%d,fps=%d", w, h, fps),
+		"-f", "rawvideo",
+		"-pix_fmt", "rgba",
+		"pipe:1",
+	)
+	cmd := exec.CommandContext(cctx, "ffmpeg", args...)
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		cancel()
 		return nil, err
 	}
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return nil, err
+	}
+	fs := &FrameSource{
+		ctx:    cctx,
+		cancel: cancel,
+		cmd:    cmd,
+		frames: make(chan *image.NRGBA, frameBufferSize),
+		done:   make(chan struct{}),
+	}
+	go fs.read(stdout, w, h)
 	var frames []image.Image
 	for len(frames) < maxFrames {
 		f, ok := fs.Next()

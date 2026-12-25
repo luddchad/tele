@@ -544,6 +544,10 @@ func (m *ChatModel) SelectedMessageGIF() (domain.DocumentRef, bool) {
 	return m.msgList.SelectedMessageGIF()
 }
 
+func (m *ChatModel) SelectedMessageVideoSticker() (domain.DocumentRef, bool) {
+	return m.msgList.SelectedMessageVideoSticker()
+}
+
 func (m *ChatModel) SelectedMessagePhoto() (domain.PhotoRef, bool) {
 	return m.msgList.SelectedMessagePhoto()
 }
