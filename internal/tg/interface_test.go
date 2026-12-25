@@ -206,6 +206,10 @@ func (m *mockClient) GetPinnedMessages(_ context.Context, _ domain.Peer, _, _ in
 	return nil, nil
 }
 
+func (m *mockClient) GetUnreadMentions(_ context.Context, _ domain.Peer, _, _ int) ([]int, error) {
+	return nil, nil
+}
+
 func (m *mockClient) Updates() <-chan store.Event {
 	return m.events
 }

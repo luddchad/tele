@@ -370,6 +370,14 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if action == keys.ActionOpenContextMenu {
 			return m.openTopicMenu()
 		}
+		if action == keys.ActionJumpUnread {
+			if !m.forum.JumpNextUnread() {
+				m.statusBar.SetStatus("No unread topics")
+			} else {
+				m.syncTopicListWindow()
+			}
+			return m, nil
+		}
 		if action != keys.ActionNone && action != keys.ActionShowProfile {
 			newPane, cmd := m.forum.Update(keys.ActionMsg{Action: action})
 			m.forum = newPane.(*screens.TopicListModel)
@@ -392,6 +400,14 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		if action == keys.ActionOpenContextMenu {
 			return m.openChatMenu()
+		}
+		if action == keys.ActionJumpUnread {
+			if !m.chatList.JumpNextUnread() {
+				m.statusBar.SetStatus("No unread chats")
+			} else {
+				m.syncChatListWindow()
+			}
+			return m, nil
 		}
 		if action != keys.ActionNone {
 			newPane, cmd := m.chatList.Update(keys.ActionMsg{Action: action})
@@ -436,6 +452,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.chatMsgs = nil
 		m.pinnedPicker = nil
 		m.pinnedSeq++
+		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
 			// The owner cannot see the screen: leaving a chat has to be reported
@@ -493,6 +510,10 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	if action == keys.ActionShowPinned && m.focus == FocusChat {
 		return m.handleShowPinned()
+	}
+
+	if action == keys.ActionJumpUnread && m.focus == FocusChat {
+		return m.handleJumpUnread()
 	}
 
 	if action == keys.ActionPlayVoice && m.focus == FocusChat {

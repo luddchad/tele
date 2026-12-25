@@ -285,6 +285,10 @@ func (o *testOwner) PinnedMessages(context.Context, domain.HistoryKey) ([]domain
 	return nil, o.cmdErr
 }
 
+func (o *testOwner) UnreadMentions(context.Context, domain.HistoryKey) ([]int, error) {
+	return nil, o.cmdErr
+}
+
 func (o *testOwner) Chat(_ context.Context, chatID int64) (project.ChatRow, bool, error) {
 	c, ok := o.state.Store().GetChat(chatID)
 	if !ok {

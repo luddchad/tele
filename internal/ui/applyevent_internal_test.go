@@ -53,6 +53,8 @@ type ownerStub struct {
 	// reactionNotKept makes SendReaction answer that Telegram accepted the
 	// request but did not keep the reaction (#248).
 	reactionNotKept bool
+	// pinnedMessages / unreadMentions are returned by their queries.
+	unreadMentions []int
 	// participants is what the mention query answers with.
 	participants []domain.ChatMember
 
@@ -265,6 +267,11 @@ func (o *ownerStub) SearchMessages(context.Context, project.SearchScope, string,
 
 func (o *ownerStub) PinnedMessages(context.Context, domain.HistoryKey) ([]domain.Message, error) {
 	return nil, o.err
+}
+
+func (o *ownerStub) UnreadMentions(_ context.Context, h domain.HistoryKey) ([]int, error) {
+	o.calls = append(o.calls, cmdCall{name: "UnreadMentions", chatID: h.ChatID, topic: h.TopicID})
+	return o.unreadMentions, o.err
 }
 
 func (o *ownerStub) Chat(_ context.Context, chatID int64) (project.ChatRow, bool, error) {

@@ -56,6 +56,9 @@ type Client interface {
 	// GetPinnedMessages fetches up to limit pinned messages for peer (one topic
 	// of a forum when topicID is non-zero), newest first.
 	GetPinnedMessages(ctx context.Context, peer domain.Peer, topicID, limit int) ([]domain.Message, error)
+	// GetUnreadMentions fetches up to limit unread mention message IDs for peer
+	// (one topic of a forum when topicID is non-zero), oldest first.
+	GetUnreadMentions(ctx context.Context, peer domain.Peer, topicID, limit int) ([]int, error)
 	// FetchChat asks Telegram for the chat an address names, one the account
 	// has no dialog with; one it does not answer with is PeerNotFound (#348).
 	FetchChat(ctx context.Context, peer domain.Peer) (domain.Chat, error)

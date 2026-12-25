@@ -106,6 +106,9 @@ type Surface interface {
 	// PinnedMessages returns the pinned messages of a chat or forum topic,
 	// newest first.
 	PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error)
+	// UnreadMentions returns the unread mention message IDs of a chat or forum
+	// topic, oldest first.
+	UnreadMentions(ctx context.Context, h domain.HistoryKey) ([]int, error)
 	FolderFilters(ctx context.Context) ([]domain.FolderFilter, error)
 	GetParticipants(ctx context.Context, chatID int64) ([]domain.ChatMember, error)
 	// KnownUser answers from what the owner already holds, without asking

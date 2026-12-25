@@ -210,6 +210,29 @@ func (m *ChatListModel) Width() int { return m.width }
 // CursorChat returns the row currently under the cursor.
 func (m *ChatListModel) CursorChat() (project.ChatRow, bool) { return m.rowAt(m.cursor) }
 
+// JumpNextUnread moves the cursor to the next row in the loaded window that has
+// unread messages, mentions, reactions, or a manual unread mark, wrapping from
+// the current cursor back around to the start.
+func (m *ChatListModel) JumpNextUnread() bool {
+	if len(m.rows) == 0 {
+		return false
+	}
+	curLocal := m.cursor - m.offset
+	if curLocal < -1 || curLocal >= len(m.rows) {
+		curLocal = -1
+	}
+	n := len(m.rows)
+	for step := 1; step <= n; step++ {
+		j := (curLocal + step + n) % n
+		r := m.rows[j]
+		if r.Unread > 0 || r.Mentions > 0 || r.Reactions > 0 || r.UnreadMark {
+			m.cursor = m.offset + j
+			return true
+		}
+	}
+	return false
+}
+
 // ChatAtViewportRow maps a content row (0-based, within the visible viewport) to
 // a chat row. ok is false when the viewport row holds no chat: past the end of
 // the list, or inside a window the core has not sent yet.

@@ -1,6 +1,27 @@
 package core
 
-import "github.com/sorokin-vladimir/tele/internal/domain"
+import (
+	"context"
+
+	"github.com/sorokin-vladimir/tele/internal/domain"
+	"github.com/sorokin-vladimir/tele/internal/telerr"
+)
+
+const defaultUnreadMentionsLimit = 50
+
+// UnreadMentions fetches up to defaultUnreadMentionsLimit unread mention
+// message IDs for h, oldest first.
+func (o *Owner) UnreadMentions(ctx context.Context, h domain.HistoryKey) ([]int, error) {
+	chat, ok := o.state.Store().GetChat(h.ChatID)
+	if !ok {
+		return nil, &telerr.Error{Kind: telerr.PeerNotFound, Op: "unread mentions"}
+	}
+	return o.client.GetUnreadMentions(ctx, chat.Peer, h.TopicID, defaultUnreadMentionsLimit)
+}
+
+func (s *seat) UnreadMentions(ctx context.Context, h domain.HistoryKey) ([]int, error) {
+	return s.Owner.UnreadMentions(ctx, h)
+}
 
 // addressMentions is es with every mention of a user by name addressed the way
 // the owner would address that user, just before it goes to Telegram (#208).

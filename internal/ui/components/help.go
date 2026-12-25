@@ -60,7 +60,7 @@ var actionDisplayOrder = []keys.Action{
 	keys.ActionCopyMessage, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
 	keys.ActionOpenInViewer, keys.ActionOpenExternal,
 	keys.ActionPlayVoice, keys.ActionDownloadFile, keys.ActionJumpToOriginal,
-	keys.ActionJumpPinned, keys.ActionShowPinned,
+	keys.ActionJumpPinned, keys.ActionShowPinned, keys.ActionJumpUnread,
 	keys.ActionShowProfile,
 	keys.ActionMarkRead, keys.ActionMarkUnread, keys.ActionMute, keys.ActionUnmute,
 	keys.ActionArchive, keys.ActionUnarchive, keys.ActionAddToFolder, keys.ActionAttach,

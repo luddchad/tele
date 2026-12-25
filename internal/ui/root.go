@@ -124,8 +124,11 @@ type RootModel struct {
 	// forumCursorPending is set on entering a forum and cleared by the topic
 	// list's first Reset, which is when there are rows to place the cursor on.
 	forumCursorPending bool
-	pinnedPicker *components.PinnedPicker
-	pinnedSeq    int
+	pinnedPicker     *components.PinnedPicker
+	pinnedSeq        int
+	unreadMentionIDs []int
+	unreadMentionIdx int
+	unreadMentionSeq int
 	historyLimit int
 	verbose            bool
 	log                *zap.Logger
@@ -635,6 +638,8 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handlePinnedChanged(msg)
 	case pinnedLoadedMsg:
 		return m.handlePinnedLoaded(msg)
+	case unreadMentionsLoadedMsg:
+		return m.handleUnreadMentionsLoaded(msg)
 	case core.Typing:
 		return m.handleTyping(msg)
 	case screens.SendMsgRequest:

@@ -68,6 +68,28 @@ func (m *TopicListModel) HighlightedTopicID() int64 { return m.highlightID }
 // CursorTopic returns the row under the cursor.
 func (m *TopicListModel) CursorTopic() (project.TopicRow, bool) { return m.rowAt(m.cursor) }
 
+// JumpNextUnread moves the cursor to the next topic in the loaded window that
+// has unread messages, mentions, or reactions, wrapping around.
+func (m *TopicListModel) JumpNextUnread() bool {
+	if len(m.rows) == 0 {
+		return false
+	}
+	curLocal := m.cursor - m.offset
+	if curLocal < -1 || curLocal >= len(m.rows) {
+		curLocal = -1
+	}
+	n := len(m.rows)
+	for step := 1; step <= n; step++ {
+		j := (curLocal + step + n) % n
+		r := m.rows[j]
+		if r.Unread > 0 || r.Mentions > 0 || r.Reactions > 0 {
+			m.cursor = m.offset + j
+			return true
+		}
+	}
+	return false
+}
+
 // TopicIndexAtViewportRow maps a viewport row to a whole-list index.
 func (m *TopicListModel) TopicIndexAtViewportRow(row int) (int, bool) {
 	return m.indexAtViewportRow(row)

@@ -146,11 +146,11 @@ func TestRoot_QuitConfirmation_PlainReboundQuitDoesNotForceQuit(t *testing.T) {
 }
 
 // When quit is rebound to a key the dialog uses, the dialog wins: n cancels
-// instead of quitting. n is used rather than esc because esc is bound to cancel
-// in the chatlist context, and a context binding wins over a global one (#132),
-// so a quit binding on esc would never reach this code.
+// instead of quitting. Focused on folders because chatlist binds n to jump to
+// unread (and esc to cancel), and a context binding wins over a global one (#132).
 func TestRoot_QuitConfirmation_DialogKeyWinsOverQuitBinding(t *testing.T) {
 	m := confirmModel(t, true)
+	m.focus = FocusFolders
 	km, warns := keys.MergeOverrides(keys.DefaultKeyMap(), map[string]map[string][]string{
 		"global": {"quit": {"n"}},
 	})

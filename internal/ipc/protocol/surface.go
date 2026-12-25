@@ -50,6 +50,7 @@ var surface = map[string]any{
 	"HistoryAround":    core.Surface.HistoryAround,
 	"SearchMessages":   core.Surface.SearchMessages,
 	"PinnedMessages":   core.Surface.PinnedMessages,
+	"UnreadMentions":   core.Surface.UnreadMentions,
 	"FolderFilters":    core.Surface.FolderFilters,
 	"GetParticipants":  core.Surface.GetParticipants,
 	"KnownUser":        core.Surface.KnownUser,
@@ -83,7 +84,7 @@ var surface = map[string]any{
 var (
 	Reads = set(
 		"Subscribe", "MoveWindow", "Unsubscribe", "LogOutPreview",
-		"SearchContacts", "Chats", "Topics", "Chat", "ResolveChat", "History", "HistoryAround", "SearchMessages", "PinnedMessages",
+		"SearchContacts", "Chats", "Topics", "Chat", "ResolveChat", "History", "HistoryAround", "SearchMessages", "PinnedMessages", "UnreadMentions",
 		"FolderFilters", "GetParticipants", "KnownUser", "GetUser",
 		"FetchMedia", "SaveMedia", "OpenMediaStream", "CloseMediaStream", "InvalidateMedia", "FetchAvatar", "InvalidateAvatar",
 		"AwaitSend",

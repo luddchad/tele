@@ -81,6 +81,7 @@ var defaultLabels = map[Action]Label{
 	ActionJumpToOriginal:   {Short: "jump", Long: "jump to original"},
 	ActionJumpPinned:       {Short: "pinned", Long: "jump to pinned message"},
 	ActionShowPinned:       {Short: "all pinned", Long: "list pinned messages"},
+	ActionJumpUnread:       {Short: "unread", Long: "jump to next unread chat, mention, or message"},
 	ActionOpenInViewer:     {Short: "open", Long: "open photo, video, link, or bot buttons"},
 	ActionOpenExternal:     {Short: "open ext", Long: "open externally (Quick Look on macOS)"},
 	ActionPlayVoice:        {Short: "play"},

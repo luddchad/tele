@@ -224,6 +224,10 @@ func (a *Attachment) PinnedMessages(ctx context.Context, h domain.HistoryKey) ([
 	return ask[[]domain.Message](a, ctx, "PinnedMessages", h)
 }
 
+func (a *Attachment) UnreadMentions(ctx context.Context, h domain.HistoryKey) ([]int, error) {
+	return ask[[]int](a, ctx, "UnreadMentions", h)
+}
+
 func (a *Attachment) FolderFilters(ctx context.Context) ([]domain.FolderFilter, error) {
 	return ask[[]domain.FolderFilter](a, ctx, "FolderFilters")
 }

@@ -205,7 +205,7 @@ func (m RootModel) handleChatDelta(d *project.HistoryDelta) (RootModel, tea.Cmd)
 		if m.readMentionsOnReset {
 			m.readMentionsOnReset = false
 			if c.UnreadMentions > 0 {
-				mentionsCmd = m.readMentionsCmd(domain.HistoryKey{ChatID: c.ChatID, TopicID: c.TopicID})
+				mentionsCmd = m.fetchThenReadMentionsCmd(domain.HistoryKey{ChatID: c.ChatID, TopicID: c.TopicID})
 			}
 		}
 		if cmd := m.readReactionsOnScreen(c); cmd != nil {

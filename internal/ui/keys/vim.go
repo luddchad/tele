@@ -55,6 +55,7 @@ const (
 	ActionJumpToOriginal  Action = "jump_to_original"
 	ActionJumpPinned      Action = "jump_pinned"
 	ActionShowPinned      Action = "show_pinned"
+	ActionJumpUnread      Action = "jump_unread"
 	ActionPlayVoice       Action = "play_voice"
 	ActionMarkRead        Action = "mark_read"
 	ActionMarkUnread      Action = "mark_unread"

@@ -221,6 +221,10 @@ func (r *recorder) PinnedMessages(_ context.Context, h domain.HistoryKey) ([]dom
 	err := r.took("PinnedMessages", h)
 	return result[[]domain.Message](r, "PinnedMessages", 0), err
 }
+func (r *recorder) UnreadMentions(_ context.Context, h domain.HistoryKey) ([]int, error) {
+	err := r.took("UnreadMentions", h)
+	return result[[]int](r, "UnreadMentions", 0), err
+}
 func (r *recorder) FolderFilters(_ context.Context) ([]domain.FolderFilter, error) {
 	err := r.took("FolderFilters")
 	return result[[]domain.FolderFilter](r, "FolderFilters", 0), err
