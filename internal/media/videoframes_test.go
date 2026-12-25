@@ -80,3 +80,19 @@ func TestDecodeAllFrames_RespectsMaxFrames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, frames, 5, "must stop at maxFrames")
 }
+
+func TestDecodeAllFrames_SingleLargeFrameNoUnexpectedEOF(t *testing.T) {
+	if !HasFFmpeg() {
+		t.Skip("ffmpeg not on PATH")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "sample.mp4")
+	gen := exec.Command("ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
+		"-i", "testsrc=duration=1:size=320x240:rate=12", src)
+	require.NoError(t, gen.Run())
+
+	frames, err := DecodeAllFrames(context.Background(), src, 320, 240, 12, 1)
+	require.NoError(t, err)
+	require.Len(t, frames, 1)
+	assert.Equal(t, image.Rect(0, 0, 320, 240), frames[0].Bounds())
+}

@@ -7,6 +7,7 @@ import (
 	"image"
 	"io"
 	"os/exec"
+	"strconv"
 )
 
 // readFrame reads exactly w*h*4 bytes from r and returns them as an *image.NRGBA
@@ -95,7 +96,7 @@ func (fs *FrameSource) read(stdout io.Reader, w, h int) {
 	for {
 		frame, err := readFrame(stdout, w, h)
 		if err != nil {
-			if !errors.Is(err, io.EOF) {
+			if !errors.Is(err, io.EOF) && fs.ctx.Err() == nil {
 				fs.err = err
 			}
 			break
@@ -166,6 +167,11 @@ func decodeFramesWithInputArgs(ctx context.Context, inputArgs []string, path str
 		"-i", path,
 		"-an",
 		"-vf", fmt.Sprintf("scale=%d:%d,fps=%d", w, h, fps),
+	)
+	if maxFrames > 0 {
+		args = append(args, "-frames:v", strconv.Itoa(maxFrames))
+	}
+	args = append(args,
 		"-f", "rawvideo",
 		"-pix_fmt", "rgba",
 		"pipe:1",
