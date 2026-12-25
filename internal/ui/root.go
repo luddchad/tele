@@ -259,6 +259,7 @@ type RootModel struct {
 	inlineLastQuery     string
 	inlineThumbs        map[string]image.Image
 	inlineThumbFetching map[string]bool
+	inlineTransmitted   map[int]string
 	folderBar        *screens.FoldersModel
 	logo             components.LogoLoader
 	typingSerial     int
@@ -728,6 +729,10 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleInlineResultsLoaded(msg)
 	case inlineThumbReadyMsg:
 		return m.handleInlineThumbReady(msg)
+	case inlineThumbEncodedMsg:
+		return m.handleInlineThumbEncoded(msg)
+	case inlineThumbTransmittedMsg:
+		return m.handleInlineThumbTransmitted(msg)
 	case inlineSendFailedMsg:
 		return m.handleInlineSendFailed(msg)
 	case components.InlineResultSelectedMsg:

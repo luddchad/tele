@@ -212,3 +212,28 @@ func TestBuildDocumentRef_ExtractsVideoDimensions(t *testing.T) {
 	assert.Equal(t, 1280, ref.Width)
 	assert.Equal(t, 720, ref.Height)
 }
+
+func TestBuildDocumentRef_PicksProgressiveThumb(t *testing.T) {
+	docWithM := &tg.Document{
+		ID:       100,
+		MimeType: "video/mp4",
+		Thumbs: []tg.PhotoSizeClass{
+			&tg.PhotoStrippedSize{Type: "i", Bytes: []byte{1, 2, 3}},
+			&tg.PhotoSizeProgressive{Type: "m", W: 320, H: 240, Sizes: []int{1000, 4000}},
+		},
+		Attributes: []tg.DocumentAttributeClass{
+			&tg.DocumentAttributeAnimated{},
+		},
+	}
+	assert.Equal(t, "m", buildDocumentRef(docWithM).ThumbSize)
+
+	docFallback := &tg.Document{
+		ID:       101,
+		MimeType: "video/mp4",
+		Thumbs: []tg.PhotoSizeClass{
+			&tg.PhotoSizeProgressive{Type: "s", W: 100, H: 100, Sizes: []int{500}},
+			&tg.PhotoSizeProgressive{Type: "x", W: 640, H: 480, Sizes: []int{5000}},
+		},
+	}
+	assert.Equal(t, "x", buildDocumentRef(docFallback).ThumbSize)
+}

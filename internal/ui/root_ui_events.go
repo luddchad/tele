@@ -5,6 +5,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
+	"github.com/sorokin-vladimir/tele/internal/ui/keys"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 	"github.com/sorokin-vladimir/tele/internal/ui/theme"
 )
@@ -309,6 +310,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		if m.focus == FocusChat {
 			newPane, cmd := m.chat.Update(msg)
 			m.chat = newPane.(*screens.ChatModel)
+			if m.vimState.Mode == keys.ModeInsert {
+				return m, tea.Batch(cmd, m.syncInlinePopup(), m.syncMentionPopup())
+			}
 			return m, cmd
 		}
 		return m, nil

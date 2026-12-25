@@ -10,6 +10,7 @@ import (
 
 	"github.com/sorokin-vladimir/tele/internal/core"
 	"github.com/sorokin-vladimir/tele/internal/domain"
+	vmedia "github.com/sorokin-vladimir/tele/internal/media"
 	"github.com/sorokin-vladimir/tele/internal/priority"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/media"
@@ -67,6 +68,39 @@ func fetchVideoThumbCmd(ctx context.Context, o Owner, chatID int64, msgID int, d
 
 func fetchStickerCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64) tea.Cmd {
 	return fetchInlineImageCmd(ctx, o, chatID, msgID, domain.DocFull, docID, "sticker download", nil)
+}
+
+func gifPosterSize(docW, docH int) (int, int) {
+	w, h := docW, docH
+	if w <= 0 || h <= 0 {
+		return 320, 240
+	}
+	const maxSide = 320
+	if w > maxSide || h > maxSide {
+		if w >= h {
+			h = max(1, h*maxSide/w)
+			w = maxSide
+		} else {
+			w = max(1, w*maxSide/h)
+			h = maxSide
+		}
+	}
+	return w, h
+}
+
+func fetchGifPosterCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, docW, docH int) tea.Cmd {
+	return func() tea.Msg {
+		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
+		if err != nil {
+			return nil
+		}
+		w, h := gifPosterSize(docW, docH)
+		frames, err := vmedia.DecodeAllFrames(ctx, path, w, h, gifFPS, 1)
+		if err != nil || len(frames) == 0 {
+			return nil
+		}
+		return PhotoReadyMsg{PhotoID: docID, Image: frames[0]}
+	}
 }
 
 // fetchAvatarCmd fetches, decodes and hands over a person's avatar. It is a
@@ -341,12 +375,16 @@ func (m RootModel) pendingDownloadCmds(msgs []domain.Message) tea.Cmd {
 			}
 		}
 		// Video and GIF thumbnails reuse the inline-image cache, keyed by document id.
-		if msg.Media != nil && (msg.Media.Kind.IsVideo() || msg.Media.Kind == domain.MediaGIF) && msg.Document != nil && msg.Document.ThumbSize != "" {
-			if !m.imageCache.Contains(msg.Document.ID) {
-				// Round video notes are cropped to a circle, but only in Kitty mode
-				// (PNG alpha); block-art has no transparency, so keep it square there.
-				crop := msg.Media.Kind == domain.MediaVideoNote && m.imageMode == media.ModeKitty
-				cmds = append(cmds, fetchVideoThumbCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID, crop))
+		if msg.Media != nil && (msg.Media.Kind.IsVideo() || msg.Media.Kind == domain.MediaGIF) && msg.Document != nil {
+			if msg.Document.ThumbSize != "" {
+				if !m.imageCache.Contains(msg.Document.ID) {
+					// Round video notes are cropped to a circle, but only in Kitty mode
+					// (PNG alpha); block-art has no transparency, so keep it square there.
+					crop := msg.Media.Kind == domain.MediaVideoNote && m.imageMode == media.ModeKitty
+					cmds = append(cmds, fetchVideoThumbCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID, crop))
+				}
+			} else if msg.Media.Kind == domain.MediaGIF && m.imageMode == media.ModeKitty && vmedia.HasFFmpeg() && !m.imageCache.Contains(msg.Document.ID) {
+				cmds = append(cmds, fetchGifPosterCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Document.ID, msg.Document.Width, msg.Document.Height))
 			}
 		}
 		// Static WEBP stickers render inline (Kitty only); decode the full document.

@@ -152,17 +152,28 @@ func convertMessages(rawMsgs []tg.MessageClass, rawUsers []tg.UserClass, rawChat
 	return out
 }
 
+// photoSizeTypeArea extracts the thumbnail type and pixel area for concrete
+// Telegram photo sizes that support direct download (including progressive).
+func photoSizeTypeArea(s tg.PhotoSizeClass) (typ string, area int, ok bool) {
+	switch ps := s.(type) {
+	case *tg.PhotoSize:
+		return ps.Type, ps.W * ps.H, true
+	case *tg.PhotoSizeProgressive:
+		return ps.Type, ps.W * ps.H, true
+	default:
+		return "", 0, false
+	}
+}
+
 // largestPhotoSize returns the PhotoSize type with the greatest pixel area, or
-// "" when none is a concrete PhotoSize.
+// "" when none is a concrete PhotoSize or PhotoSizeProgressive.
 func largestPhotoSize(sizes []tg.PhotoSizeClass) string {
 	best := ""
 	bestArea := 0
 	for _, s := range sizes {
-		if ps, ok := s.(*tg.PhotoSize); ok {
-			if ps.W*ps.H > bestArea {
-				bestArea = ps.W * ps.H
-				best = ps.Type
-			}
+		if typ, area, ok := photoSizeTypeArea(s); ok && area > bestArea {
+			bestArea = area
+			best = typ
 		}
 	}
 	return best
@@ -177,7 +188,7 @@ func pickFullThumbSize(sizes []tg.PhotoSizeClass) string {
 // Prefers "m" (320px), then largest available PhotoSize by area.
 func pickThumbSize(sizes []tg.PhotoSizeClass) string {
 	for _, s := range sizes {
-		if ps, ok := s.(*tg.PhotoSize); ok && ps.Type == "m" {
+		if typ, _, ok := photoSizeTypeArea(s); ok && typ == "m" {
 			return "m"
 		}
 	}

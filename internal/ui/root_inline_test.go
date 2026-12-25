@@ -4,9 +4,11 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"reflect"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi/kitty"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/store"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/keys"
+	"github.com/sorokin-vladimir/tele/internal/ui/media"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 )
 
@@ -248,6 +251,89 @@ func TestInlineBotGallery_GridNavThumbsAndSend(t *testing.T) {
 	}
 	require.Len(t, owner.sent, 1)
 	assert.Equal(t, "g6", owner.sent[0].resultID)
+}
+
+func TestInlineBotGallery_KittyWaitsForTransmitAndSequencesDelete(t *testing.T) {
+	base := newOwnerStub(store.NewMemory())
+	owner := &inlineOwnerStub{
+		ownerStub: base,
+		queryFn: func(_ context.Context, _ int64, bot, _ string, _ string) (domain.InlineBotResults, error) {
+			return domain.InlineBotResults{
+				QueryID:     901,
+				BotUsername: bot,
+				Gallery:     true,
+				Results: []domain.InlineBotResult{
+					{ID: "g1", Type: "gif", HasThumb: true},
+					{ID: "g2", Type: "gif", HasThumb: true},
+				},
+			}, nil
+		},
+	}
+	m := newInlineRoot(t, owner).WithImageMode(media.ModeKitty)
+	m.chat.SetComposerValue("@gif hi")
+	_ = m.syncInlinePopup()
+	nm, next := m.Update(inlineDebounceMsg{seq: m.inlineQuerySeq, chatID: 42, bot: "gif", query: "hi"})
+	m = nm.(RootModel)
+	require.NotNil(t, next)
+
+	nm, loadCmd := m.Update(next())
+	m = nm.(RootModel)
+	require.NotNil(t, loadCmd)
+	seqMsg := loadCmd()
+	_, isBatch := seqMsg.(tea.BatchMsg)
+	assert.False(t, isBatch, "clear and update must be sequenced, not batched")
+	v := reflect.ValueOf(seqMsg)
+	require.Equal(t, reflect.Slice, v.Kind(), "clear and update must return tea.Sequence")
+	require.Equal(t, cmdType, v.Type().Elem())
+	require.Equal(t, 2, v.Len())
+	firstMsg, ok := v.Index(0).Interface().(tea.Cmd)().(tea.RawMsg)
+	require.True(t, ok, "first sequenced step must emit DeleteSeq via tea.Raw")
+	assert.Contains(t, firstMsg.Msg.(string), "a=d")
+
+	// Deliver decoded thumbnail for g1 (cell 0). Placeholders must not be emitted yet.
+	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	img.Set(0, 0, color.RGBA{0, 255, 0, 255})
+	nm, encCmd := m.Update(inlineThumbReadyMsg{queryID: 901, resultID: "g1", img: img})
+	m = nm.(RootModel)
+	require.NotNil(t, encCmd)
+	viewBefore := m.inlinePopupView("base", 30, 70)
+	assert.NotContains(t, viewBefore, string(kitty.Placeholder), "must not paint placeholder before transmit")
+	assert.Contains(t, viewBefore, "…")
+
+	// Run encode command -> inlineThumbEncodedMsg -> returns sequence of Raw(a=T) then inlineThumbTransmittedMsg.
+	encMsg, ok := encCmd().(inlineThumbEncodedMsg)
+	require.True(t, ok)
+	assert.Contains(t, encMsg.seq, "a=T")
+	nm, txCmd := m.Update(encMsg)
+	m = nm.(RootModel)
+	require.NotNil(t, txCmd)
+	txSeq := txCmd()
+	tv := reflect.ValueOf(txSeq)
+	require.Equal(t, reflect.Slice, tv.Kind())
+	require.Equal(t, 2, tv.Len())
+	rawTx, ok := tv.Index(0).Interface().(tea.Cmd)().(tea.RawMsg)
+	require.True(t, ok)
+	assert.Contains(t, rawTx.Msg.(string), "a=T")
+	assert.NotContains(t, m.inlinePopupView("base", 30, 70), string(kitty.Placeholder))
+
+	doneMsg, ok := tv.Index(1).Interface().(tea.Cmd)().(inlineThumbTransmittedMsg)
+	require.True(t, ok)
+	nm, _ = m.Update(doneMsg)
+	m = nm.(RootModel)
+	assert.Contains(t, m.inlinePopupView("base", 30, 70), string(kitty.Placeholder), "must paint placeholder after transmit")
+
+	// Moving cursor within the same page must not delete or re-encode cell 0.
+	nm, moveCmd := m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
+	m = nm.(RootModel)
+	for _, msg := range unpackBatch(moveCmd) {
+		if raw, ok := msg.(tea.RawMsg); ok {
+			assert.NotContains(t, raw.Msg.(string), "a=d", "moving within the same page must not delete cell 0")
+		}
+		if enc, ok := msg.(inlineThumbEncodedMsg); ok {
+			assert.NotEqual(t, 0, enc.cell, "moving within the same page must not re-encode cell 0")
+		}
+	}
+	assert.Equal(t, "901:g1", m.inlineTransmitted[0])
 }
 
 func unpackBatch(cmd tea.Cmd) []tea.Msg {

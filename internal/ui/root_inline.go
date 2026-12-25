@@ -49,6 +49,19 @@ type inlineThumbReadyMsg struct {
 	img      image.Image
 }
 
+type inlineThumbEncodedMsg struct {
+	cell     int
+	queryID  int64
+	resultID string
+	seq      string
+}
+
+type inlineThumbTransmittedMsg struct {
+	cell     int
+	queryID  int64
+	resultID string
+}
+
 type inlineSendFailedMsg struct{ err error }
 
 func (m RootModel) inlineChatBoxWidth() int {
@@ -191,7 +204,15 @@ func (m RootModel) handleInlineResultsLoaded(msg inlineResultsLoadedMsg) (RootMo
 	clearCmd := m.clearInlinePreviews()
 	m.inlinePopup.SetResults(msg.res)
 	m.inlinePopup.SetGridCols(m.inlineGridColsForWidth())
-	return m, tea.Batch(clearCmd, m.updateInlinePreviewsCmd())
+	updateCmd := m.updateInlinePreviewsCmd()
+	switch {
+	case clearCmd != nil && updateCmd != nil:
+		return m, tea.Sequence(clearCmd, updateCmd)
+	case clearCmd != nil:
+		return m, clearCmd
+	default:
+		return m, updateCmd
+	}
 }
 
 func (m RootModel) handleInlineResultSelected(msg components.InlineResultSelectedMsg) (RootModel, tea.Cmd) {
@@ -224,22 +245,106 @@ func (m RootModel) handleCloseInlinePopup() (RootModel, tea.Cmd) {
 func (m *RootModel) clearInlinePreviews() tea.Cmd {
 	m.inlineThumbs = nil
 	m.inlineThumbFetching = nil
+	m.inlineTransmitted = nil
 	if m.imageMode != media.ModeKitty {
 		return nil
 	}
-	cmds := make([]tea.Cmd, 0, components.InlineMaxGridCells)
+	var delSeq strings.Builder
 	for cell := range components.InlineMaxGridCells {
 		id := m.kittyStore.IDFor(inlineGridKey(cell))
-		cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+		delSeq.WriteString(media.DeleteSeq(id))
 	}
-	return tea.Batch(cmds...)
+	if delSeq.Len() == 0 {
+		return nil
+	}
+	seq := delSeq.String()
+	return func() tea.Msg { return tea.Raw(seq)() }
 }
 
-func (m RootModel) transmitInlineCellCmd(cell int, img image.Image, maxCols, maxRows int) tea.Cmd {
+func sequenceOrBatch(delSeq string, cmds []tea.Cmd) tea.Cmd {
+	body := tea.Batch(cmds...)
+	if delSeq == "" {
+		return body
+	}
+	del := func() tea.Msg { return tea.Raw(delSeq)() }
+	if body == nil {
+		return del
+	}
+	return tea.Sequence(del, body)
+}
+
+func (m RootModel) inlineCellMatches(cell int, queryID int64, resultID string) bool {
+	if m.inlinePopup == nil || m.inlinePopup.QueryID() != queryID {
+		return false
+	}
+	if m.inlinePopup.IsGallery() {
+		if cell < 0 || cell >= components.InlineMaxGridCells {
+			return false
+		}
+		start, end := m.inlinePopup.VisibleRange()
+		idx := start + cell
+		if idx >= end {
+			return false
+		}
+		r, ok := m.inlinePopup.Result(idx)
+		return ok && r.ID == resultID
+	}
+	if cell != 0 {
+		return false
+	}
+	cur, ok := m.inlinePopup.Selected()
+	return ok && cur.ID == resultID
+}
+
+func (m RootModel) encodeInlineCellCmd(cell int, queryID int64, resultID string, img image.Image, maxCols, maxRows int) tea.Cmd {
+	if img == nil {
+		return nil
+	}
 	b := img.Bounds()
 	cols, rows := boundedImageBox(b.Dx(), b.Dy(), maxCols, maxRows)
+	if cols <= 0 || rows <= 0 {
+		return nil
+	}
 	id := m.kittyStore.IDFor(inlineGridKey(cell))
-	return transmitFrameToID(id, img, cols, rows)
+	return func() tea.Msg {
+		seq, err := media.TransmitFrameSeq(id, img, cols, rows)
+		if err != nil {
+			return nil
+		}
+		return inlineThumbEncodedMsg{
+			cell:     cell,
+			queryID:  queryID,
+			resultID: resultID,
+			seq:      seq,
+		}
+	}
+}
+
+func (m RootModel) handleInlineThumbEncoded(msg inlineThumbEncodedMsg) (RootModel, tea.Cmd) {
+	if m.imageMode != media.ModeKitty || !m.inlineCellMatches(msg.cell, msg.queryID, msg.resultID) {
+		return m, nil
+	}
+	seq := msg.seq
+	done := inlineThumbTransmittedMsg{
+		cell:     msg.cell,
+		queryID:  msg.queryID,
+		resultID: msg.resultID,
+	}
+	return m, tea.Sequence(
+		func() tea.Msg { return tea.Raw(seq)() },
+		func() tea.Msg { return done },
+	)
+}
+
+func (m RootModel) handleInlineThumbTransmitted(msg inlineThumbTransmittedMsg) (RootModel, tea.Cmd) {
+	if !m.inlineCellMatches(msg.cell, msg.queryID, msg.resultID) {
+		return m, nil
+	}
+	if m.inlineTransmitted == nil {
+		m.inlineTransmitted = make(map[int]string)
+	}
+	m.inlineTransmitted[msg.cell] = inlineThumbCacheKey(msg.queryID, msg.resultID)
+	return m, nil
 }
 
 func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
@@ -252,8 +357,21 @@ func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
 	if m.inlineThumbFetching == nil {
 		m.inlineThumbFetching = make(map[string]bool)
 	}
+	if m.inlineTransmitted == nil {
+		m.inlineTransmitted = make(map[int]string)
+	}
 	qid := m.inlinePopup.QueryID()
 	var cmds []tea.Cmd
+	var delSeq strings.Builder
+
+	deleteCell := func(cell int) {
+		if m.imageMode != media.ModeKitty || m.inlineTransmitted[cell] == "" {
+			return
+		}
+		id := m.kittyStore.IDFor(inlineGridKey(cell))
+		delSeq.WriteString(media.DeleteSeq(id))
+		delete(m.inlineTransmitted, cell)
+	}
 
 	startFetch := func(rid string) {
 		key := inlineThumbCacheKey(qid, rid)
@@ -283,30 +401,24 @@ func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
 			usedCells = cell + 1
 			res, ok := m.inlinePopup.Result(idx)
 			if !ok || !res.HasThumb {
-				if m.imageMode == media.ModeKitty {
-					id := m.kittyStore.IDFor(inlineGridKey(cell))
-					cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
-				}
+				deleteCell(cell)
 				continue
 			}
 			key := inlineThumbCacheKey(qid, res.ID)
 			if img, cached := m.inlineThumbs[key]; cached && img != nil {
-				if m.imageMode == media.ModeKitty {
-					cmds = append(cmds, m.transmitInlineCellCmd(cell, img, components.InlineCellCols, components.InlineCellImgRows))
+				if m.imageMode == media.ModeKitty && m.inlineTransmitted[cell] != key {
+					deleteCell(cell)
+					if c := m.encodeInlineCellCmd(cell, qid, res.ID, img, components.InlineCellCols, components.InlineCellImgRows); c != nil {
+						cmds = append(cmds, c)
+					}
 				}
 			} else {
-				if m.imageMode == media.ModeKitty {
-					id := m.kittyStore.IDFor(inlineGridKey(cell))
-					cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
-				}
+				deleteCell(cell)
 				startFetch(res.ID)
 			}
 		}
-		if m.imageMode == media.ModeKitty {
-			for cell := usedCells; cell < components.InlineMaxGridCells; cell++ {
-				id := m.kittyStore.IDFor(inlineGridKey(cell))
-				cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
-			}
+		for cell := usedCells; cell < components.InlineMaxGridCells; cell++ {
+			deleteCell(cell)
 		}
 		// Prefetch the next gallery page's thumbnails into memory without
 		// transmitting them to Kitty so paging feels instant.
@@ -325,7 +437,7 @@ func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
 				}
 			}
 		}
-		return tea.Batch(cmds...)
+		return sequenceOrBatch(delSeq.String(), cmds)
 	}
 
 	// Non-gallery list mode: preview the single selected result in cell 0.
@@ -334,17 +446,23 @@ func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
 	}
 	res, ok := m.inlinePopup.Selected()
 	if !ok || !res.HasThumb {
-		id := m.kittyStore.IDFor(inlineGridKey(0))
-		return func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() }
+		deleteCell(0)
+		return sequenceOrBatch(delSeq.String(), nil)
 	}
 	key := inlineThumbCacheKey(qid, res.ID)
 	if img, cached := m.inlineThumbs[key]; cached && img != nil {
-		return m.transmitInlineCellCmd(0, img, components.InlinePreviewCols, components.InlinePreviewRows)
+		if m.inlineTransmitted[0] == key {
+			return nil
+		}
+		deleteCell(0)
+		if c := m.encodeInlineCellCmd(0, qid, res.ID, img, components.InlinePreviewCols, components.InlinePreviewRows); c != nil {
+			cmds = append(cmds, c)
+		}
+		return sequenceOrBatch(delSeq.String(), cmds)
 	}
-	id := m.kittyStore.IDFor(inlineGridKey(0))
-	cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+	deleteCell(0)
 	startFetch(res.ID)
-	return tea.Batch(cmds...)
+	return sequenceOrBatch(delSeq.String(), cmds)
 }
 
 func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, tea.Cmd) {
@@ -364,7 +482,7 @@ func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, t
 		start, end := m.inlinePopup.VisibleRange()
 		for cell, idx := 0, start; idx < end && cell < components.InlineMaxGridCells; cell, idx = cell+1, idx+1 {
 			if r, ok := m.inlinePopup.Result(idx); ok && r.ID == msg.resultID {
-				return m, m.transmitInlineCellCmd(cell, msg.img, components.InlineCellCols, components.InlineCellImgRows)
+				return m, m.encodeInlineCellCmd(cell, msg.queryID, msg.resultID, msg.img, components.InlineCellCols, components.InlineCellImgRows)
 			}
 		}
 		return m, nil
@@ -373,7 +491,7 @@ func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, t
 	if !ok || cur.ID != msg.resultID {
 		return m, nil
 	}
-	return m, m.transmitInlineCellCmd(0, msg.img, components.InlinePreviewCols, components.InlinePreviewRows)
+	return m, m.encodeInlineCellCmd(0, msg.queryID, msg.resultID, msg.img, components.InlinePreviewCols, components.InlinePreviewRows)
 }
 
 func (m RootModel) inlineGalleryCellLines(cell, idx int, r domain.InlineBotResult, selected bool) []string {
@@ -382,14 +500,18 @@ func (m RootModel) inlineGalleryCellLines(cell, idx int, r domain.InlineBotResul
 	key := inlineThumbCacheKey(m.inlinePopup.QueryID(), r.ID)
 	if img, ok := m.inlineThumbs[key]; ok && img != nil {
 		if m.imageMode == media.ModeKitty {
-			b := img.Bounds()
-			cols, rows := boundedImageBox(b.Dx(), b.Dy(), components.InlineCellCols, components.InlineCellImgRows)
-			id := m.kittyStore.IDFor(inlineGridKey(cell))
-			imgLines = centerKittyBlock(
-				media.PlaceholderLines(id, cols, rows),
-				cols, rows,
-				components.InlineCellCols, components.InlineCellImgRows,
-			)
+			if m.inlineTransmitted[cell] == key {
+				b := img.Bounds()
+				cols, rows := boundedImageBox(b.Dx(), b.Dy(), components.InlineCellCols, components.InlineCellImgRows)
+				if cols > 0 && rows > 0 {
+					id := m.kittyStore.IDFor(inlineGridKey(cell))
+					imgLines = centerKittyBlock(
+						media.PlaceholderLines(id, cols, rows),
+						cols, rows,
+						components.InlineCellCols, components.InlineCellImgRows,
+					)
+				}
+			}
 		} else {
 			raw := media.RenderBlockArt(img, components.InlineCellCols)
 			for i := 0; i < components.InlineCellImgRows; i++ {
@@ -400,7 +522,8 @@ func (m RootModel) inlineGalleryCellLines(cell, idx int, r domain.InlineBotResul
 				}
 			}
 		}
-	} else {
+	}
+	if len(imgLines) == 0 {
 		imgLines = make([]string, components.InlineCellImgRows)
 		blank := bg.Render(theme.Pad(components.InlineCellCols))
 		mid := components.InlineCellImgRows / 2
@@ -496,19 +619,24 @@ func (m RootModel) inlinePopupView(base string, chatPanelLeft, chatBoxW int) str
 		var rightLines []string
 		cur, ok := p.Selected()
 		var img image.Image
+		var key string
 		if ok {
-			img = m.inlineThumbs[inlineThumbCacheKey(p.QueryID(), cur.ID)]
+			key = inlineThumbCacheKey(p.QueryID(), cur.ID)
+			img = m.inlineThumbs[key]
 		}
-		if img != nil {
+		if img != nil && m.inlineTransmitted[0] == key {
 			b := img.Bounds()
 			cols, rows := boundedImageBox(b.Dx(), b.Dy(), components.InlinePreviewCols, components.InlinePreviewRows)
-			id := m.kittyStore.IDFor(inlineGridKey(0))
-			rightLines = centerKittyBlock(
-				media.PlaceholderLines(id, cols, rows),
-				cols, rows,
-				components.InlinePreviewCols, components.InlinePreviewRows,
-			)
-		} else {
+			if cols > 0 && rows > 0 {
+				id := m.kittyStore.IDFor(inlineGridKey(0))
+				rightLines = centerKittyBlock(
+					media.PlaceholderLines(id, cols, rows),
+					cols, rows,
+					components.InlinePreviewCols, components.InlinePreviewRows,
+				)
+			}
+		}
+		if len(rightLines) == 0 {
 			bg := theme.S().PickerBg
 			rightLines = make([]string, components.InlinePreviewRows)
 			blank := bg.Render(theme.Pad(components.InlinePreviewCols))

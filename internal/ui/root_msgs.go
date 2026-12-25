@@ -20,6 +20,8 @@ type gifFileReadyMsg struct {
 	path      string
 	cached    bool
 	isSticker bool
+	w         int
+	h         int
 }
 
 // gifFramesReadyMsg carries the decoded frames of a GIF, ready to cache and loop.

@@ -49,13 +49,13 @@ func (m *RootModel) updateGifLoadingSpinner() {
 // saveGifFileCmd fetches a GIF's (or video sticker's) full file into the
 // persistent media cache (deduplicated via singleflight) and reports its path
 // for decoding.
-func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, _ string, isSticker bool) tea.Cmd {
+func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, _ string, isSticker bool, docW, docH int) tea.Cmd {
 	return func() tea.Msg {
 		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
 		if err != nil {
 			return nil
 		}
-		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true, isSticker: isSticker}
+		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true, isSticker: isSticker, w: docW, h: docH}
 	}
 }
 
@@ -141,10 +141,10 @@ func (m RootModel) reconcileGifAnim() (RootModel, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
-	// GIFs need the static thumbnail cached to size the decode (and it confirms
-	// the placement exists). Video stickers may lack a thumbnail and decode at
-	// a default sticker size.
-	if !isSticker && !m.imageCache.Contains(ref.ID) {
+	// GIFs with a static thumbnail wait until it is cached to size the decode
+	// (and confirm the placement exists). Video stickers and GIFs lacking a
+	// thumbnail decode from their document dimensions or a default size.
+	if !isSticker && ref.ThumbSize != "" && !m.imageCache.Contains(ref.ID) {
 		return m, nil
 	}
 
@@ -159,7 +159,7 @@ func (m RootModel) reconcileGifAnim() (RootModel, tea.Cmd) {
 	// Otherwise download the full file, then decode (handled by the msg chain).
 	m.gifActiveID = ref.ID
 	m.gifGen++
-	return m, saveGifFileCmd(m.ctx, m.owner, m.currentChatID, m.chat.SelectedMessageID(), ref.ID, m.tmpDir, isSticker)
+	return m, saveGifFileCmd(m.ctx, m.owner, m.currentChatID, m.chat.SelectedMessageID(), ref.ID, m.tmpDir, isSticker, ref.Width, ref.Height)
 }
 
 // ensureGifAnimForSelection starts the GIF or video sticker animation for the
@@ -193,10 +193,7 @@ func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) 
 		b := thumb.Bounds()
 		w, h = b.Dx(), b.Dy()
 	} else if !msg.isSticker {
-		if !msg.cached {
-			_ = os.Remove(msg.path)
-		}
-		return m, nil
+		w, h = gifPosterSize(msg.w, msg.h)
 	}
 	if m.chat != nil {
 		cols, rows := m.chat.MediaBoxForID(msg.docID, w, h)
@@ -287,7 +284,7 @@ func (m RootModel) transmitGifFrameBehindCmd(photoID int64, frameIdx int, img im
 // GifFileReadyForTest runs saveGifFileCmd and returns the resulting document id
 // and saved path (ok=false if it did not produce a gifFileReadyMsg).
 func GifFileReadyForTest(o Owner, chatID int64, msgID int, docID int64, tmpDir string) (int64, string, bool) {
-	msg := saveGifFileCmd(context.Background(), o, chatID, msgID, docID, tmpDir, false)()
+	msg := saveGifFileCmd(context.Background(), o, chatID, msgID, docID, tmpDir, false, 0, 0)()
 	r, ok := msg.(gifFileReadyMsg)
 	if !ok {
 		return 0, "", false

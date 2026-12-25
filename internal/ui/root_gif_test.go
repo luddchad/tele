@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"github.com/sorokin-vladimir/tele/internal/domain"
+	vmedia "github.com/sorokin-vladimir/tele/internal/media"
+	"github.com/sorokin-vladimir/tele/internal/store"
+	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/media"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 	"github.com/stretchr/testify/assert"
@@ -119,4 +122,29 @@ func TestHandleGifTick_StaleGenIgnored(t *testing.T) {
 	nm, cmd := m.handleGifTick(gifTickMsg{gen: 5}) // stale
 	assert.Equal(t, 0, nm.gifIdx, "stale tick must not advance")
 	assert.Nil(t, cmd, "stale tick must not re-arm")
+}
+
+func TestGIFWithoutThumb_KittyPreviewAndPosterFetch(t *testing.T) {
+	o := newOwnerStub(store.NewMemory())
+	m := newRootInternal(store.NewMemory(), 50).WithOwner(o).WithImageMode(media.ModeKitty)
+	gif := domain.Message{
+		ID: 42, ChatID: 1,
+		Media:    &domain.MediaRef{Kind: domain.MediaGIF},
+		Document: &domain.DocumentRef{ID: 88, MimeType: "video/mp4", Width: 498, Height: 374},
+	}
+
+	ml := components.NewMessageList(60, 20)
+	ml.SetImageMode(media.ModeKitty)
+	id, ok := ml.PreviewImageIDForTest(gif)
+	require.True(t, ok, "Kitty mode must preview GIF even without ThumbSize")
+	assert.Equal(t, int64(88), id)
+
+	if !vmedia.HasFFmpeg() {
+		t.Skip("ffmpeg not available")
+	}
+	cmd := m.pendingDownloadCmds([]domain.Message{gif})
+	require.NotNil(t, cmd, "Kitty mode with ffmpeg must queue poster fetch for GIF without ThumbSize")
+	runCmdTree(cmd)
+	require.NotEmpty(t, o.fetched)
+	assert.Equal(t, domain.DocFull, o.fetched[0].slot)
 }

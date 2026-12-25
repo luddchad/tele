@@ -296,9 +296,10 @@ func (ml *MessageList) PreviewImageID(msg domain.Message) (int64, bool) {
 		return msg.Photo.ID, true
 	case msg.Media.Kind.IsVideo() && msg.Document != nil && msg.Document.ThumbSize != "":
 		return msg.Document.ID, true
-	case msg.Media.Kind == domain.MediaGIF && msg.Document != nil && msg.Document.ThumbSize != "":
+	case msg.Media.Kind == domain.MediaGIF && msg.Document != nil && (msg.Document.ThumbSize != "" || ml.imageMode == media.ModeKitty):
 		// Telegram GIFs are silent MP4s; show the document thumbnail inline like a
-		// video (Phase 2b animates the selected one).
+		// video (Phase 2b animates the selected one). In Kitty mode, GIFs without
+		// a thumbnail fall back to decoding frame 0 via ffmpeg.
 		return msg.Document.ID, true
 	case ml.imageMode == media.ModeKitty && msg.Media.Kind == domain.MediaSticker && msg.Document != nil &&
 		(msg.Document.MimeType == "image/webp" || msg.Document.MimeType == "video/webm" || msg.Document.ThumbSize != ""):
