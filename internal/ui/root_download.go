@@ -293,12 +293,21 @@ func saveFullPhotoCmd(ctx context.Context, o Owner, chatID int64, msgID int, pho
 		ctx = priority.InBackground(ctx)
 	}
 	return func() tea.Msg {
+		if !quiet {
+			path, err := o.FetchMedia(ctx, chatID, msgID, domain.PhotoFull)
+			if err != nil {
+				return errStatus("full photo download", err)
+			}
+			img, derr := decodeImageFile(path)
+			if derr != nil {
+				o.InvalidateMedia(chatID, msgID, domain.PhotoFull)
+				return nil
+			}
+			return FullPhotoReadyMsg{PhotoID: photoID, Image: img}
+		}
 		path, err := o.SaveMedia(ctx, chatID, msgID, domain.PhotoFull, tmpDir, "")
 		if err != nil {
-			if quiet {
-				return errStatusBackground("full photo download", err)
-			}
-			return errStatus("full photo download", err)
+			return errStatusBackground("full photo download", err)
 		}
 		defer func() { _ = os.Remove(path) }()
 		img, derr := decodeImageFile(path)
@@ -314,14 +323,20 @@ func (m RootModel) pendingDownloadCmds(msgs []domain.Message) tea.Cmd {
 		return nil
 	}
 	var cmds []tea.Cmd
-	for _, msg := range msgs {
+	var eager []tea.Cmd
+	eagerEnabled := m.cfg != nil && m.cfg.Photos.EagerFullQuality
+	// Walk newest-first so visible media at the bottom of the chat starts
+	// downloading first, and defer background full-quality fetches until after
+	// all visible thumbnails and stickers are queued.
+	for i := len(msgs) - 1; i >= 0; i-- {
+		msg := msgs[i]
 		if msg.Photo != nil {
 			if !m.imageCache.Contains(msg.Photo.ID) {
 				cmds = append(cmds, fetchPhotoCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Photo.ID))
 			}
-			if m.cfg != nil && m.cfg.Photos.EagerFullQuality && msg.Photo.FullThumbSize != "" {
+			if eagerEnabled && msg.Photo.FullThumbSize != "" {
 				if !m.fullImageCache.Contains(msg.Photo.ID) {
-					cmds = append(cmds, saveFullPhotoCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Photo.ID, m.tmpDir, true))
+					eager = append(eager, saveFullPhotoCmd(m.ctx, m.owner, msg.ChatID, msg.ID, msg.Photo.ID, m.tmpDir, true))
 				}
 			}
 		}
@@ -341,6 +356,7 @@ func (m RootModel) pendingDownloadCmds(msgs []domain.Message) tea.Cmd {
 			}
 		}
 	}
+	cmds = append(cmds, eager...)
 	return tea.Batch(cmds...)
 }
 

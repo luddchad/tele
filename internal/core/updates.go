@@ -68,6 +68,9 @@ func (o *Owner) handleEvent(evt store.Event) {
 		// reading the topics again, and the read is what commits.
 		o.topicsChanged(evt)
 		return
+	case store.EventPinnedChanged:
+		o.broadcast(PinnedChanged{ChatID: evt.ChatID}, false)
+		return
 	}
 
 	// Applying commits, and the owner's commit listener publishes the resulting

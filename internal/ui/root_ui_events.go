@@ -76,6 +76,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		if m.chatPicker != nil {
 			m.chatPicker.SetSize(msg.Width, msg.Height)
 		}
+		if m.pinnedPicker != nil {
+			m.pinnedPicker.SetSize(msg.Width, msg.Height)
+		}
 		return m, tea.Batch(avatarCmd, m.retransmitOnColsChange())
 
 	case retransmitTickMsg:

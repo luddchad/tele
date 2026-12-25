@@ -3,10 +3,12 @@ package screens
 import (
 	"fmt"
 	"image"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
 	"github.com/sorokin-vladimir/tele/internal/ui/imagecache"
@@ -106,6 +108,139 @@ type ChatModel struct {
 	// tail while the window is far back, or arrived while the screen was
 	// scrolled up. Above zero it takes a line above the composer (#347).
 	newCount int
+
+	// pinned holds the open chat's pinned messages, newest first.
+	pinned    []domain.Message
+	pinnedIdx int
+}
+
+// SetPinned replaces the open chat's pinned messages, resetting the displayed
+// index to the newest one and adjusting the message list viewport height while
+// preserving bottom anchoring when the user was looking at the latest message.
+func (m *ChatModel) SetPinned(msgs []domain.Message) {
+	wasAtBottom := m.msgList.AtBottom()
+	m.pinned = append([]domain.Message(nil), msgs...)
+	m.pinnedIdx = 0
+	m.syncMsgListHeight()
+	if wasAtBottom {
+		m.msgList.ScrollToBottom()
+	}
+}
+
+// SetPinnedIndex sets the displayed pinned message index, clamped to bounds.
+func (m *ChatModel) SetPinnedIndex(idx int) {
+	if len(m.pinned) == 0 {
+		m.pinnedIdx = 0
+		return
+	}
+	if idx < 0 {
+		idx = 0
+	} else if idx >= len(m.pinned) {
+		idx = len(m.pinned) - 1
+	}
+	m.pinnedIdx = idx
+}
+
+// Pinned returns the open chat's pinned messages, newest first.
+func (m *ChatModel) Pinned() []domain.Message { return m.pinned }
+
+// CurrentPinned returns the pinned message currently displayed in the pinned
+// bar, its index, the total count, and whether any message is pinned.
+func (m *ChatModel) CurrentPinned() (domain.Message, int, int, bool) {
+	if len(m.pinned) == 0 {
+		return domain.Message{}, 0, 0, false
+	}
+	idx := m.pinnedIdx
+	if idx < 0 || idx >= len(m.pinned) {
+		idx = 0
+	}
+	return m.pinned[idx], idx, len(m.pinned), true
+}
+
+// CyclePinned advances the displayed pinned message to the next one.
+func (m *ChatModel) CyclePinned() {
+	if len(m.pinned) > 1 {
+		m.pinnedIdx = (m.pinnedIdx + 1) % len(m.pinned)
+	}
+}
+
+// PinnedHeight is the number of terminal rows occupied by the pinned bar
+// (1 content line + 1 divider line) when at least one message is pinned.
+func (m *ChatModel) PinnedHeight() int {
+	if len(m.pinned) == 0 {
+		return 0
+	}
+	return 2
+}
+
+// PinnedPreview collapses a message into a single-line summary suitable for
+// the pinned bar or pinned picker.
+func PinnedPreview(msg domain.Message) string {
+	text := strings.Join(strings.Fields(msg.Text), " ")
+	if msg.Media != nil {
+		label := "[" + msg.Media.Label() + "]"
+		if text == "" {
+			return label
+		}
+		return label + " " + text
+	}
+	if text == "" {
+		return "(message)"
+	}
+	return text
+}
+
+func (m *ChatModel) pinnedBarLines() string {
+	msg, idx, total, ok := m.CurrentPinned()
+	if !ok || m.width <= 0 {
+		return ""
+	}
+	s := theme.S()
+	label := "Pinned"
+	if total > 1 {
+		label = fmt.Sprintf("Pinned %d/%d", idx+1, total)
+	}
+	prefix := s.OverlayHintAccent.Render("▌ ") +
+		s.OverlayHintAccent.Bold(true).Render(label) +
+		s.Separator.Render(" · ")
+	if m.header.IsGroup && msg.SenderName != "" {
+		prefix += s.NameIncoming.Render(msg.SenderName) + s.Body.Render(": ")
+	}
+
+	var hintParts []string
+	if k := m.keyMap.KeyFor(keys.ContextChat, keys.ActionJumpPinned); k != "" {
+		hintParts = append(hintParts, k)
+	}
+	if total > 1 {
+		if k := m.keyMap.KeyFor(keys.ContextChat, keys.ActionShowPinned); k != "" {
+			hintParts = append(hintParts, k)
+		}
+	}
+	hint := ""
+	if len(hintParts) > 0 {
+		hint = s.OverlayHintDim.Render(" " + strings.Join(hintParts, " · ") + " ")
+	}
+
+	prefixW := lipgloss.Width(prefix)
+	hintW := lipgloss.Width(hint)
+	if prefixW+hintW+4 >= m.width {
+		hint = ""
+		hintW = 0
+	}
+	avail := m.width - prefixW - hintW
+	preview := ""
+	if avail > 0 {
+		raw := ansi.Truncate(PinnedPreview(msg), avail, "…")
+		preview = s.Body.Render(raw)
+	}
+	line := prefix + preview
+	if hintW > 0 {
+		line += theme.PadTo(lipgloss.Width(line), m.width-hintW) + hint
+	} else {
+		line += theme.PadTo(lipgloss.Width(line), m.width)
+	}
+	divider := s.Separator.Render(strings.Repeat("─", m.width))
+	return line + "\n" + divider
 }
 
 // SetNewCount sets how many arrived messages are below the screen; zero takes
@@ -209,6 +344,8 @@ func (m *ChatModel) SetHeader(h ChatHeader) {
 		m.saveDraft(m.history(), m.composer.Value())
 		m.typingBase = ""
 		m.lastTypingAt = time.Time{}
+		m.pinned = nil
+		m.pinnedIdx = 0
 	}
 
 	m.header = h
@@ -227,6 +364,8 @@ func (m *ChatModel) Close() {
 	m.header = ChatHeader{}
 	m.typingBase = ""
 	m.lastTypingAt = time.Time{}
+	m.pinned = nil
+	m.pinnedIdx = 0
 	m.msgList.SetIsGroup(false)
 	m.msgList.SetOutboxReadMaxID(0)
 	m.composer.SetValue("")
@@ -340,6 +479,18 @@ func (m *ChatModel) ComposerMentionQuery() (string, bool) { return m.composer.Me
 
 // ApplyComposerMention inserts the chosen member as a mention in the composer.
 func (m *ChatModel) ApplyComposerMention(member domain.ChatMember) { m.composer.ApplyMention(member) }
+
+// ComposerInlineBotQuery reports whether the composer holds an inline bot
+// query ("@botname <query>").
+func (m *ChatModel) ComposerInlineBotQuery() (string, string, bool) {
+	return m.composer.InlineBotQuery()
+}
+
+// ClearComposer resets the composer text and clears any pending reply target.
+func (m *ChatModel) ClearComposer() {
+	m.composer.Reset()
+	m.replyToMsgID = 0
+}
 
 func (m *ChatModel) SelectedMessageID() int { return m.msgList.SelectedMessageID() }
 func (m *ChatModel) SelectedMessageText() (string, bool) {
@@ -614,7 +765,7 @@ func (m *ChatModel) SetSize(width, height int) {
 }
 
 func (m *ChatModel) syncMsgListHeight() {
-	listH := m.height - m.composer.VisualHeight()
+	listH := m.height - m.composer.VisualHeight() - m.PinnedHeight()
 	if m.newCount > 0 {
 		listH--
 	}
@@ -877,8 +1028,12 @@ func (m *ChatModel) View() string {
 		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
 			m.logo.View(), lipgloss.WithWhitespaceStyle(theme.NewStyle()))
 	}
-	if m.newCount > 0 {
-		return m.msgList.View() + "\n" + m.newLine() + "\n" + m.composer.View()
+	var out string
+	if m.PinnedHeight() > 0 {
+		out = m.pinnedBarLines() + "\n"
 	}
-	return m.msgList.View() + "\n" + m.composer.View()
+	if m.newCount > 0 {
+		return out + m.msgList.View() + "\n" + m.newLine() + "\n" + m.composer.View()
+	}
+	return out + m.msgList.View() + "\n" + m.composer.View()
 }

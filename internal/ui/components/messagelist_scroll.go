@@ -251,7 +251,19 @@ func (ml *MessageList) reanchorIfUnderfilled() {
 
 func (ml *MessageList) ScrollToMessage(id int) bool {
 	for i, item := range ml.items {
-		if item.kind != itemMessage || item.msg.ID != id {
+		if item.kind != itemMessage {
+			continue
+		}
+		matched := item.msg.ID == id
+		if !matched {
+			for _, p := range item.parts {
+				if p.ID == id {
+					matched = true
+					break
+				}
+			}
+		}
+		if !matched {
 			continue
 		}
 		ml.placeCursor(i)

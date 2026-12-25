@@ -103,6 +103,9 @@ type Surface interface {
 	// newest first (#348), one page from after down, and where the next page
 	// starts (#349).
 	SearchMessages(ctx context.Context, scope project.SearchScope, text string, after project.SearchPosition, limit int) (project.SearchPage, error)
+	// PinnedMessages returns the pinned messages of a chat or forum topic,
+	// newest first.
+	PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error)
 	FolderFilters(ctx context.Context) ([]domain.FolderFilter, error)
 	GetParticipants(ctx context.Context, chatID int64) ([]domain.ChatMember, error)
 	// KnownUser answers from what the owner already holds, without asking
@@ -154,6 +157,13 @@ type Surface interface {
 	// sticker's static thumbnail rather than its (undecodable here) full file.
 	FetchStickerDocumentThumb(ctx context.Context, docID int64) (string, error)
 	SendSticker(ctx context.Context, chatID int64, docID int64, replyToMsgID, topicID int) error
+
+	// Inline bots (@gif, @pic, ...). QueryInlineBot returns NotInlineBot: true
+	// when the username is not an inline-capable bot. Thumbnail references stay
+	// server-side; the client fetches them by (queryID, resultID).
+	QueryInlineBot(ctx context.Context, chatID int64, botUsername, query, offset string) (domain.InlineBotResults, error)
+	SendInlineBotResult(ctx context.Context, chatID int64, queryID int64, resultID string, replyToMsgID, topicID int) error
+	FetchInlineResultThumb(ctx context.Context, queryID int64, resultID string) (string, error)
 }
 
 // The in-process attachment offers the whole surface; asserted here so the

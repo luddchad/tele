@@ -52,7 +52,7 @@ func (m RootModel) mouseBlocked() bool {
 	}
 	return m.chatPicker != nil || m.searchModel != nil || m.messageSearch != nil || m.filePicker != nil || m.contextMenu != nil ||
 		m.chatMenu != nil || m.reactionPicker != nil || m.stickerPicker != nil || m.photoViewer != nil ||
-		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil
+		m.videoPlayer != nil || m.openPicker != nil || m.mentionPopup != nil || m.pinnedPicker != nil
 }
 
 // handleMouse dispatches wheel and left-click events to the pane under the cursor.
@@ -162,6 +162,13 @@ func (m RootModel) handleMouseClick(mo tea.Mouse) (tea.Model, tea.Cmd) {
 	case regionMessages:
 		res, fcmd := m.focusPane(FocusChat)
 		m = res.(RootModel)
+		if pinnedH := m.chat.PinnedHeight(); pinnedH > 0 {
+			if localY < pinnedH {
+				res, pcmd := m.handleJumpPinned()
+				return res, tea.Batch(blurCmd, fcmd, pcmd)
+			}
+			localY -= pinnedH
+		}
 		if target, ok := m.chat.BotButtonAt(localX, localY); ok {
 			res, ocmd := m.openTarget(target)
 			return res, tea.Batch(blurCmd, fcmd, ocmd)

@@ -53,6 +53,8 @@ const (
 	ActionDeleteRevoke    Action = "delete_revoke"
 	ActionDeleteMe        Action = "delete_me"
 	ActionJumpToOriginal  Action = "jump_to_original"
+	ActionJumpPinned      Action = "jump_pinned"
+	ActionShowPinned      Action = "show_pinned"
 	ActionPlayVoice       Action = "play_voice"
 	ActionMarkRead        Action = "mark_read"
 	ActionMarkUnread      Action = "mark_unread"

@@ -124,7 +124,9 @@ type RootModel struct {
 	// forumCursorPending is set on entering a forum and cleared by the topic
 	// list's first Reset, which is when there are rows to place the cursor on.
 	forumCursorPending bool
-	historyLimit       int
+	pinnedPicker *components.PinnedPicker
+	pinnedSeq    int
+	historyLimit int
 	verbose            bool
 	log                *zap.Logger
 	// logPath is where this run's log is written, named on the login screen
@@ -205,6 +207,13 @@ type RootModel struct {
 	gifInFlight  bool
 	gifWrittenAt time.Time
 
+	// gifPayloads caches base64 PNG payloads per frame index for the active GIF
+	// at (gifPayloadCols, gifPayloadRows) so loop 2+ avoids re-encoding PNGs.
+	gifPayloads     []string
+	gifPayloadDocID int64
+	gifPayloadCols  int
+	gifPayloadRows  int
+
 	// now is the clock animations are timed by; time.Now when nil.
 	now func() time.Time
 
@@ -237,6 +246,13 @@ type RootModel struct {
 	reactionTargetID int
 	mentionPopup     *components.MentionPopup
 	mentionMembers   map[int64][]domain.ChatMember
+	inlinePopup         *components.InlinePopup
+	inlineKnownBots     map[string]bool
+	inlineQuerySeq      int
+	inlineLastBot       string
+	inlineLastQuery     string
+	inlineThumbs        map[string]image.Image
+	inlineThumbFetching map[string]bool
 	folderBar        *screens.FoldersModel
 	logo             components.LogoLoader
 	typingSerial     int
@@ -615,6 +631,10 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleFailure(msg)
 	case core.MessageGone:
 		return m.handleMessageGone(msg), nil
+	case core.PinnedChanged:
+		return m.handlePinnedChanged(msg)
+	case pinnedLoadedMsg:
+		return m.handlePinnedLoaded(msg)
 	case core.Typing:
 		return m.handleTyping(msg)
 	case screens.SendMsgRequest:
@@ -690,6 +710,20 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleCloseMentionPopup()
 	case participantsLoadedMsg:
 		return m.handleParticipantsLoaded(msg)
+	case inlineDebounceMsg:
+		return m.handleInlineDebounce(msg)
+	case inlineResultsLoadedMsg:
+		return m.handleInlineResultsLoaded(msg)
+	case inlineThumbReadyMsg:
+		return m.handleInlineThumbReady(msg)
+	case inlineSendFailedMsg:
+		return m.handleInlineSendFailed(msg)
+	case components.InlineResultSelectedMsg:
+		return m.handleInlineResultSelected(msg)
+	case components.InlineLoadMoreMsg:
+		return m.handleInlineLoadMore(msg)
+	case components.CloseInlinePopupMsg:
+		return m.handleCloseInlinePopup()
 	case components.DeleteMsgRequest:
 		return m.handleDeleteMsg(msg)
 	case components.RetryOutboxRequest:

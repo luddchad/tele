@@ -258,3 +258,34 @@ func TestThrottle_AWaitThatIsOverHoldsNothing(t *testing.T) {
 	assert.Empty(t, clock.waits)
 	assert.Len(t, tg.reached, 2)
 }
+
+func TestThrottle_InteractiveMediaHasSeparateBucketAndRespectsFloodWait(t *testing.T) {
+	tg := &telegramFake{}
+	clock, inv := throttled(t, tg)
+
+	// Bursting interactive upload.getFile up to mediaThrottleBurst does not wait
+	// and does not deplete the general RPC bucket.
+	for range mediaThrottleBurst {
+		require.NoError(t, call(inv, &gotdtg.UploadGetFileRequest{}))
+	}
+	assert.Empty(t, clock.waits)
+
+	require.NoError(t, call(inv, &gotdtg.UploadGetFileRequest{}))
+	require.Len(t, clock.waits, 1)
+	assert.InDelta(t, float64(time.Second)/mediaThrottleRate, float64(clock.waits[0]), 1)
+
+	// General bucket still has its full burst intact.
+	clock.waits = nil
+	for range throttleBurst {
+		require.NoError(t, call(inv, &gotdtg.MessagesSendMessageRequest{}))
+	}
+	assert.Empty(t, clock.waits)
+
+	// Flood wait holds still apply to interactive upload.getFile.
+	tgFlood := &telegramFake{answer: floodOnce("upload.getFile", 15*time.Second)}
+	clockFlood, invFlood := throttled(t, tgFlood)
+	require.Error(t, call(invFlood, &gotdtg.UploadGetFileRequest{}))
+	clockFlood.now = clockFlood.now.Add(5 * time.Second)
+	require.NoError(t, call(invFlood, &gotdtg.UploadGetFileRequest{}))
+	assert.Equal(t, []time.Duration{10 * time.Second}, clockFlood.waits)
+}

@@ -190,6 +190,22 @@ func (m *mockClient) SendSticker(_ context.Context, _ domain.Peer, _ domain.Docu
 	return 0, nil
 }
 
+func (m *mockClient) ResolveInlineBot(_ context.Context, _ string) (internaltg.InlineBotInfo, error) {
+	return internaltg.InlineBotInfo{}, nil
+}
+
+func (m *mockClient) GetInlineBotResults(_ context.Context, _, _ domain.Peer, _, _ string) (internaltg.InlineBotQueryResult, error) {
+	return internaltg.InlineBotQueryResult{}, nil
+}
+
+func (m *mockClient) SendInlineBotResult(_ context.Context, _ domain.Peer, _ int64, _ string, _, _ int) (int, error) {
+	return 0, nil
+}
+
+func (m *mockClient) GetPinnedMessages(_ context.Context, _ domain.Peer, _, _ int) ([]domain.Message, error) {
+	return nil, nil
+}
+
 func (m *mockClient) Updates() <-chan store.Event {
 	return m.events
 }

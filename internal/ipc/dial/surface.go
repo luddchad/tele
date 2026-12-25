@@ -160,6 +160,18 @@ func (a *Attachment) FetchStickerDocumentThumb(ctx context.Context, docID int64)
 	return ask[string](a, ctx, "FetchStickerDocumentThumb", docID)
 }
 
+func (a *Attachment) QueryInlineBot(ctx context.Context, chatID int64, botUsername, query, offset string) (domain.InlineBotResults, error) {
+	return ask[domain.InlineBotResults](a, ctx, "QueryInlineBot", chatID, botUsername, query, offset)
+}
+
+func (a *Attachment) SendInlineBotResult(ctx context.Context, chatID int64, queryID int64, resultID string, replyToMsgID, topicID int) error {
+	return do(a, ctx, "SendInlineBotResult", chatID, queryID, resultID, replyToMsgID, topicID)
+}
+
+func (a *Attachment) FetchInlineResultThumb(ctx context.Context, queryID int64, resultID string) (string, error) {
+	return ask[string](a, ctx, "FetchInlineResultThumb", queryID, resultID)
+}
+
 func (a *Attachment) SetTyping(ctx context.Context, h domain.HistoryKey, action domain.TypingAction) error {
 	return do(a, ctx, "SetTyping", h, action)
 }
@@ -206,6 +218,10 @@ func (a *Attachment) HistoryAround(ctx context.Context, h domain.HistoryKey, id,
 
 func (a *Attachment) SearchMessages(ctx context.Context, scope project.SearchScope, text string, after project.SearchPosition, limit int) (project.SearchPage, error) {
 	return ask[project.SearchPage](a, ctx, "SearchMessages", scope, text, after, limit)
+}
+
+func (a *Attachment) PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error) {
+	return ask[[]domain.Message](a, ctx, "PinnedMessages", h)
 }
 
 func (a *Attachment) FolderFilters(ctx context.Context) ([]domain.FolderFilter, error) {

@@ -164,9 +164,8 @@ func TestVideoModalProgressiveSource(t *testing.T) {
 	require.True(t, probed.progressive)
 	at := time.Unix(0, 0)
 	m.now = func() time.Time { return at }
-	m, _ = m.handleVideoProbed(probed)
+	m, read := m.handleVideoProbed(probed)
 	require.NotNil(t, m.videoPlayer.source)
-	m, read := m.handleVideoTick(videoTickMsg{gen: m.videoPlayer.gen})
 	require.NotNil(t, read)
 	var frame videoFrameMsg
 	var gotFrame bool

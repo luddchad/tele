@@ -49,6 +49,7 @@ var surface = map[string]any{
 	"History":          core.Surface.History,
 	"HistoryAround":    core.Surface.HistoryAround,
 	"SearchMessages":   core.Surface.SearchMessages,
+	"PinnedMessages":   core.Surface.PinnedMessages,
 	"FolderFilters":    core.Surface.FolderFilters,
 	"GetParticipants":  core.Surface.GetParticipants,
 	"KnownUser":        core.Surface.KnownUser,
@@ -68,6 +69,9 @@ var surface = map[string]any{
 	"FetchStickerDocument":      core.Surface.FetchStickerDocument,
 	"FetchStickerDocumentThumb": core.Surface.FetchStickerDocumentThumb,
 	"SendSticker":               core.Surface.SendSticker,
+	"QueryInlineBot":            core.Surface.QueryInlineBot,
+	"SendInlineBotResult":       core.Surface.SendInlineBotResult,
+	"FetchInlineResultThumb":    core.Surface.FetchInlineResultThumb,
 }
 
 // Reads are the calls that change nothing about the account: what it holds,
@@ -79,12 +83,13 @@ var surface = map[string]any{
 var (
 	Reads = set(
 		"Subscribe", "MoveWindow", "Unsubscribe", "LogOutPreview",
-		"SearchContacts", "Chats", "Topics", "Chat", "ResolveChat", "History", "HistoryAround", "SearchMessages",
+		"SearchContacts", "Chats", "Topics", "Chat", "ResolveChat", "History", "HistoryAround", "SearchMessages", "PinnedMessages",
 		"FolderFilters", "GetParticipants", "KnownUser", "GetUser",
 		"FetchMedia", "SaveMedia", "OpenMediaStream", "CloseMediaStream", "InvalidateMedia", "FetchAvatar", "InvalidateAvatar",
 		"AwaitSend",
 		"StickerSets", "StickerSetStickers", "RecentStickers", "FavedStickers", "FetchStickerDocument",
 		"FetchStickerDocumentThumb",
+		"QueryInlineBot", "FetchInlineResultThumb",
 	)
 	Writes = set(
 		"LogOut", "EndAccount", "AnswerLogin", "SwitchLogin",
@@ -93,6 +98,7 @@ var (
 		"EditMessage", "DeleteMessages", "SendReaction", "ClickBotButton", "Forward", "SetTyping", "SaveDraft",
 		"Send", "SendMedia", "RetryOutbox", "DiscardOutbox",
 		"SendSticker",
+		"SendInlineBotResult",
 	)
 )
 

@@ -102,7 +102,7 @@ func (m RootModel) View() tea.View {
 		var chatPanelLeft, chatBoxW int
 		var chatListLeft, chatListBoxW int
 		if m.sidebarHidden {
-			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: 0, TrackLen: m.chat.MessageListHeight()}
+			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: m.chat.PinnedHeight(), TrackLen: m.chat.MessageListHeight()}
 			chatView := components.RenderBox(m.chat.View(), chatTitle, chatDot, "", "", chatBorder, chatFg, m.width, innerH, chatSB)
 			main = chatView
 			chatPanelLeft = 0
@@ -114,7 +114,7 @@ func (m RootModel) View() tea.View {
 			_, chatlistW, chatW := layout.SplitThree(m.width, sidebarW, 0.30)
 			foldersSB := &components.Scrollbar{Info: m.folderBar.ScrollInfo(), TrackTop: 0, TrackLen: innerH}
 			chatListSB := &components.Scrollbar{Info: middleScroll, TrackTop: 0, TrackLen: innerH}
-			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: 0, TrackLen: m.chat.MessageListHeight()}
+			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: m.chat.PinnedHeight(), TrackLen: m.chat.MessageListHeight()}
 			foldersView := components.RenderBox(m.folderBar.View(), "[0] Folders", "", "", "", foldersBorder, foldersFg, sidebarW, innerH, foldersSB)
 			chatListView := components.RenderBox(middleView, chatListTitle, "", "", "", chatListBorder, chatListFg, chatlistW, innerH, chatListSB)
 			chatView := components.RenderBox(m.chat.View(), chatTitle, chatDot, "", "", chatBorder, chatFg, chatW, innerH, chatSB)
@@ -128,7 +128,7 @@ func (m RootModel) View() tea.View {
 			chatListWidth := leftW - 2*borderSize + 2
 			chatWidth := rightW - 2*borderSize + 2
 			chatListSB := &components.Scrollbar{Info: middleScroll, TrackTop: 0, TrackLen: innerH}
-			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: 0, TrackLen: m.chat.MessageListHeight()}
+			chatSB := &components.Scrollbar{Info: m.chat.ScrollInfo(), TrackTop: m.chat.PinnedHeight(), TrackLen: m.chat.MessageListHeight()}
 			chatListView := components.RenderBox(middleView, chatListTitle, "", "", "", chatListBorder, chatListFg, chatListWidth, innerH, chatListSB)
 			chatView := components.RenderBox(m.chat.View(), chatTitle, chatDot, "", "", chatBorder, chatFg, chatWidth, innerH, chatSB)
 			main = joinPanes(chatListView, chatView)
@@ -164,6 +164,9 @@ func (m RootModel) View() tea.View {
 			// wrong (#177).
 			content = m.stickerPickerView(dimBackground(content))
 		}
+		if m.inlinePopup != nil {
+			content = m.inlinePopupView(content, chatPanelLeft, chatBoxW)
+		}
 		if m.mentionPopup != nil {
 			content = m.overlayAboveComposer(content, m.mentionPopup.View(), chatPanelLeft)
 		}
@@ -172,6 +175,9 @@ func (m RootModel) View() tea.View {
 		}
 		if m.filePicker != nil {
 			content = overlayCenter(dimBackground(content), m.filePicker.View(), m.width, m.height)
+		}
+		if m.pinnedPicker != nil {
+			content = overlayCenter(dimBackground(content), m.pinnedPicker.View(), m.width, m.height)
 		}
 		if m.videoPlayer != nil {
 			// Overlay the modal over the chat using integer geometry (the chat's
@@ -362,16 +368,17 @@ func (m RootModel) overlayMenuNearBubble(content, menu string, chatPanelLeft, ch
 	}
 
 	// rect is local to the message list's output. The chat box sits at terminal
-	// row 0; RenderBox adds a 1-cell top/left border; the message list is at the
-	// top of the chat content, so no extra vertical offset is needed.
+	// row 0; RenderBox adds a 1-cell top/left border, and the pinned bar (when
+	// shown) occupies PinnedHeight() rows above the message list.
+	pinnedH := m.chat.PinnedHeight()
 	bubble := components.Rect{
-		Top:    1 + rect.Top,
+		Top:    1 + pinnedH + rect.Top,
 		Left:   chatPanelLeft + 1 + rect.Left,
 		Height: rect.Height,
 		Width:  rect.Width,
 	}
 	area := components.Rect{
-		Top:    1,
+		Top:    1 + pinnedH,
 		Left:   chatPanelLeft + 1,
 		Height: m.chat.MessageListHeight(),
 		Width:  chatBoxW - 2,

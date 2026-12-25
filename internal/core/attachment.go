@@ -391,6 +391,24 @@ func (a *Attachment) FetchStickerDocumentThumb(ctx context.Context, docID int64)
 	return call(a, ctx, func(ctx context.Context, s *seat) (string, error) { return s.FetchStickerDocumentThumb(ctx, docID) })
 }
 
+func (a *Attachment) QueryInlineBot(ctx context.Context, chatID int64, botUsername, query, offset string) (domain.InlineBotResults, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (domain.InlineBotResults, error) {
+		return s.QueryInlineBot(ctx, chatID, botUsername, query, offset)
+	})
+}
+
+func (a *Attachment) SendInlineBotResult(ctx context.Context, chatID int64, queryID int64, resultID string, replyToMsgID, topicID int) error {
+	return do(a, ctx, func(ctx context.Context, s *seat) error {
+		return s.SendInlineBotResult(ctx, chatID, queryID, resultID, replyToMsgID, topicID)
+	})
+}
+
+func (a *Attachment) FetchInlineResultThumb(ctx context.Context, queryID int64, resultID string) (string, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (string, error) {
+		return s.FetchInlineResultThumb(ctx, queryID, resultID)
+	})
+}
+
 func (a *Attachment) SetTyping(ctx context.Context, h domain.HistoryKey, action domain.TypingAction) error {
 	return do(a, ctx, func(ctx context.Context, s *seat) error { return s.SetTyping(ctx, h, action) })
 }
@@ -460,6 +478,12 @@ func (a *Attachment) HistoryAround(ctx context.Context, h domain.HistoryKey, id,
 func (a *Attachment) SearchMessages(ctx context.Context, scope project.SearchScope, text string, after project.SearchPosition, limit int) (project.SearchPage, error) {
 	return call(a, ctx, func(ctx context.Context, s *seat) (project.SearchPage, error) {
 		return s.SearchMessages(ctx, scope, text, after, limit)
+	})
+}
+
+func (a *Attachment) PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Message, error) {
+		return s.PinnedMessages(ctx, h)
 	})
 }
 

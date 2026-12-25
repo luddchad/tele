@@ -28,7 +28,7 @@ func KnownActions() map[Action]bool {
 		ActionCancel: true, ActionReply: true, ActionReact: true, ActionOpenStickerPicker: true, ActionEdit: true,
 		ActionForward: true,
 		ActionDelete:  true, ActionDeleteRevoke: true, ActionDeleteMe: true,
-		ActionJumpToOriginal: true, ActionPlayVoice: true, ActionDownloadFile: true,
+		ActionJumpToOriginal: true, ActionJumpPinned: true, ActionShowPinned: true, ActionPlayVoice: true, ActionDownloadFile: true,
 		ActionCopyMessage: true, ActionCopyWithNames: true,
 		ActionVisualSelect: true, ActionVisualMark: true,
 		// Media attach / send.

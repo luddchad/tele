@@ -170,7 +170,7 @@ func (m RootModel) transmitAvatarCmd(img image.Image) tea.Cmd {
 	}
 	id := m.kittyStore.IDFor(components.ProfileAvatarImageKey)
 	return func() tea.Msg {
-		seq, err := media.TransmitSeq(id, img, cols, rows)
+		seq, err := media.TransmitFrameSeq(id, img, cols, rows)
 		if err != nil {
 			return nil
 		}

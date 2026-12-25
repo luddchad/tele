@@ -34,9 +34,9 @@ type boundedListener struct{ net.Listener }
 func (l boundedListener) Accept() (net.Conn, error) {
 	c, err := l.Listener.Accept()
 	if tcp, ok := c.(*net.TCPConn); ok {
-		// Loopback can otherwise queue several MiB before a player cancels a
-		// probe or seek. Bound speculative Telegram reads in the socket too.
-		_ = tcp.SetWriteBuffer(64 << 10)
+		// Keep loopback buffering bounded to one chunk so a cancelled probe or
+		// seek doesn't queue megabytes of stale Telegram reads in the socket.
+		_ = tcp.SetWriteBuffer(512 << 10)
 	}
 	return c, err
 }
@@ -62,7 +62,7 @@ func Open(parent context.Context, size int64, mime string, chunk ChunkFunc) (*Se
 	id := hex.EncodeToString(token[:])
 	path := "/" + id + "/video"
 	s := &Session{Descriptor: Descriptor{ID: id, URL: "http://" + ln.Addr().String() + path}, cancel: cancel, done: make(chan struct{})}
-	src := newSource(size, chunk)
+	src := newSourceWithPrefetch(ctx, size, chunk)
 	if mime == "" || strings.ContainsAny(mime, "\r\n") {
 		mime = "application/octet-stream"
 	}
@@ -120,6 +120,7 @@ func Open(parent context.Context, size int64, mime string, chunk ChunkFunc) (*Se
 		_ = server.Close()
 		_ = ln.Close()
 		<-served
+		src.waitPrefetch()
 		src.cache.Purge()
 	}()
 	return s, nil

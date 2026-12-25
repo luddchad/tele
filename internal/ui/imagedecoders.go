@@ -6,6 +6,7 @@ package ui
 // "unknown format" and that media silently stops rendering.
 // TestFetchStickerCmd_DecodesAWebpFile guards the WEBP one.
 import (
+	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 

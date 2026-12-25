@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/downloader"
 	gotdtg "github.com/gotd/td/tg"
 
@@ -15,10 +16,43 @@ import (
 	"github.com/sorokin-vladimir/tele/internal/telerr"
 )
 
+const (
+	parallelDownloadThreshold = 512 << 10
+	parallelDownloadThreads   = 4
+)
+
+// fileClient returns a client backed by a cached multi-connection pool for dcID
+// when the underlying gotd client is running and dcID is known; otherwise it
+// falls back to the primary API client.
+func (c *GotdClient) fileClient(ctx context.Context, dcID int) (*gotdtg.Client, *telegram.Client, gotdtg.Invoker, error) {
+	api, err := c.acquireAPI()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if tc := c.gotd.Load(); tc != nil && dcID > 0 {
+		inv, err := tc.FileDC(ctx, dcID)
+		if err == nil {
+			return gotdtg.NewClient(inv), tc, inv, nil
+		}
+		if ctx.Err() != nil {
+			return nil, nil, nil, ctx.Err()
+		}
+		return api, tc, nil, nil
+	}
+	return api, nil, nil, nil
+}
+
+func downloadBuilder(tc *telegram.Client, inv gotdtg.Invoker, api *gotdtg.Client, loc gotdtg.InputFileLocationClass) *downloader.Builder {
+	if tc != nil && inv != nil {
+		return tc.DownloadVia(inv, loc)
+	}
+	return downloader.NewDownloader().Download(api, loc)
+}
+
 // ReadDocumentChunk retrieves an aligned range, never the preceding bytes.
 // The caller aligns/caches chunks and refreshes expired message references.
 func (c *GotdClient) ReadDocumentChunk(ctx context.Context, ref domain.DocumentRef, off int64, dst []byte) (int, error) {
-	api, err := c.acquireAPI()
+	api, _, _, err := c.fileClient(ctx, ref.DCID)
 	if err != nil {
 		return 0, err
 	}
@@ -51,7 +85,7 @@ func (c *GotdClient) ReadDocumentChunk(ctx context.Context, ref domain.DocumentR
 // ref.ThumbSize) directly into dst without decoding, so a photo can be saved to
 // disk at full quality. Mirrors DownloadDocumentToFile.
 func (c *GotdClient) DownloadPhotoToFile(ctx context.Context, ref domain.PhotoRef, dst io.Writer) error {
-	api, err := c.acquireAPI()
+	api, tc, inv, err := c.fileClient(ctx, ref.DCID)
 	if err != nil {
 		return err
 	}
@@ -63,8 +97,7 @@ func (c *GotdClient) DownloadPhotoToFile(ctx context.Context, ref domain.PhotoRe
 		ThumbSize:     ref.ThumbSize,
 	}
 
-	d := downloader.NewDownloader()
-	if _, err := d.Download(api, loc).Stream(ctx, dst); err != nil {
+	if _, err := downloadBuilder(tc, inv, api, loc).Stream(ctx, dst); err != nil {
 		return fmt.Errorf("download photo %d: %w", ref.ID, err)
 	}
 	return nil
@@ -80,7 +113,7 @@ func (c *GotdClient) DownloadUserAvatarToFile(ctx context.Context, addr UserAddr
 	if avatarID == 0 {
 		return &telerr.Error{Kind: telerr.NotFound, Op: "download avatar", Detail: "user has no avatar"}
 	}
-	api, err := c.acquireAPI()
+	api, tc, inv, err := c.fileClient(ctx, int(c.homeDC.Load()))
 	if err != nil {
 		return err
 	}
@@ -99,8 +132,7 @@ func (c *GotdClient) DownloadUserAvatarToFile(ctx context.Context, addr UserAddr
 		Big: true,
 	}
 
-	d := downloader.NewDownloader()
-	if _, err := d.Download(api, loc).Stream(ctx, dst); err != nil {
+	if _, err := downloadBuilder(tc, inv, api, loc).Stream(ctx, dst); err != nil {
 		return fmt.Errorf("download avatar %d of user %d: %w", avatarID, addr.UserID, err)
 	}
 	return nil
@@ -108,8 +140,10 @@ func (c *GotdClient) DownloadUserAvatarToFile(ctx context.Context, addr UserAddr
 
 // DownloadDocumentToFile streams the full document into dst without buffering
 // the whole file in memory, so it stays bounded regardless of file size.
+// Documents larger than parallelDownloadThreshold written to an io.WriterAt
+// are fetched concurrently across parallelDownloadThreads workers.
 func (c *GotdClient) DownloadDocumentToFile(ctx context.Context, ref domain.DocumentRef, dst io.Writer) error {
-	api, err := c.acquireAPI()
+	api, tc, inv, err := c.fileClient(ctx, ref.DCID)
 	if err != nil {
 		return err
 	}
@@ -120,8 +154,16 @@ func (c *GotdClient) DownloadDocumentToFile(ctx context.Context, ref domain.Docu
 		FileReference: ref.FileReference,
 	}
 
-	d := downloader.NewDownloader()
-	if _, err := d.Download(api, loc).Stream(ctx, dst); err != nil {
+	b := downloadBuilder(tc, inv, api, loc)
+	if ref.Size > 0 {
+		b = b.WithSize(ref.Size)
+	}
+	if wa, ok := dst.(io.WriterAt); ok && ref.Size > parallelDownloadThreshold {
+		_, err = b.WithThreads(parallelDownloadThreads).Parallel(ctx, wa)
+	} else {
+		_, err = b.Stream(ctx, dst)
+	}
+	if err != nil {
 		return fmt.Errorf("download document %d: %w", ref.ID, err)
 	}
 	return nil
@@ -135,7 +177,7 @@ func (c *GotdClient) DownloadDocumentThumbToFile(ctx context.Context, ref domain
 	if ref.ThumbSize == "" {
 		return &telerr.Error{Kind: telerr.NotFound, Op: "download document thumb", Detail: "no thumbnail"}
 	}
-	api, err := c.acquireAPI()
+	api, tc, inv, err := c.fileClient(ctx, ref.DCID)
 	if err != nil {
 		return err
 	}
@@ -147,8 +189,7 @@ func (c *GotdClient) DownloadDocumentThumbToFile(ctx context.Context, ref domain
 		ThumbSize:     ref.ThumbSize,
 	}
 
-	d := downloader.NewDownloader()
-	if _, err := d.Download(api, loc).Stream(ctx, dst); err != nil {
+	if _, err := downloadBuilder(tc, inv, api, loc).Stream(ctx, dst); err != nil {
 		return fmt.Errorf("download document thumb %d: %w", ref.ID, err)
 	}
 	return nil

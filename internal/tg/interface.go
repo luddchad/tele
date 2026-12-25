@@ -53,6 +53,9 @@ type Client interface {
 	// the main list when peer is nil (#348), from after down; the zero position
 	// is the first page (#349).
 	SearchMessages(ctx context.Context, peer *domain.Peer, topicID int, text string, after SearchPosition, limit int) (FoundMessages, error)
+	// GetPinnedMessages fetches up to limit pinned messages for peer (one topic
+	// of a forum when topicID is non-zero), newest first.
+	GetPinnedMessages(ctx context.Context, peer domain.Peer, topicID, limit int) ([]domain.Message, error)
 	// FetchChat asks Telegram for the chat an address names, one the account
 	// has no dialog with; one it does not answer with is PeerNotFound (#348).
 	FetchChat(ctx context.Context, peer domain.Peer) (domain.Chat, error)
@@ -166,6 +169,13 @@ type Client interface {
 	// SendSticker sends an existing sticker document by reference, via
 	// messages.sendMedia with InputMediaDocument; no upload is involved.
 	SendSticker(ctx context.Context, peer domain.Peer, doc domain.DocumentRef, replyToMsgID, topicID int) (int, error)
+	// ResolveInlineBot resolves username (without @) and reports whether it is
+	// a bot that can be queried inline.
+	ResolveInlineBot(ctx context.Context, username string) (InlineBotInfo, error)
+	// GetInlineBotResults fetches inline query results for bot in peer.
+	GetInlineBotResults(ctx context.Context, bot domain.Peer, peer domain.Peer, query, offset string) (InlineBotQueryResult, error)
+	// SendInlineBotResult sends a selected inline bot result into peer.
+	SendInlineBotResult(ctx context.Context, peer domain.Peer, queryID int64, resultID string, replyToMsgID, topicID int) (int, error)
 	// Updates returns a channel of incoming Telegram events.
 	Updates() <-chan store.Event
 }

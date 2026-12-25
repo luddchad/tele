@@ -1094,3 +1094,43 @@ func TestAttachments_VisualHeightWithAndWithoutSeparator(t *testing.T) {
 	c.ClearReplyPreview()
 	assert.Equal(t, base+1, c.VisualHeight(), "attachment only restored without preview")
 }
+
+func TestInlineBotQueryDetection(t *testing.T) {
+	c := components.NewComposer(40)
+
+	cases := []struct {
+		name   string
+		val    string
+		bot    string
+		query  string
+		active bool
+	}{
+		{"empty", "", "", "", false},
+		{"no space yet", "@gif", "", "", false},
+		{"bot with empty query", "@gif ", "gif", "", true},
+		{"bot with query", "@gif funny cat", "gif", "funny cat", true},
+		{"bot with underscores", "@dick_grower_bot hi", "dick_grower_bot", "hi", true},
+		{"too short username", "@ab hi", "", "", false},
+		{"too long username", "@" + "a23456789012345678901234567890123" + " hi", "", "", false},
+		{"invalid leading underscore", "@_bot hi", "", "", false},
+		{"invalid punctuation", "@my-bot hi", "", "", false},
+		{"mid sentence mention", "hello @gif cat", "", "", false},
+		{"newline before space", "@gif\ncat ", "", "", false},
+		{"digits allowed first", "@1bot query", "1bot", "query", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c.SetValue(tc.val)
+			bot, q, ok := c.InlineBotQuery()
+			assert.Equal(t, tc.active, ok)
+			assert.Equal(t, tc.bot, bot)
+			assert.Equal(t, tc.query, q)
+		})
+	}
+
+	// "@gif cat" must not open the group @mention popup at the end of the query.
+	c.SetValue("@gif cat")
+	_, mentionActive := c.MentionQuery()
+	assert.False(t, mentionActive)
+}

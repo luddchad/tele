@@ -67,6 +67,8 @@ type GotdClient struct {
 	throttle *throttle
 	// gotd is the client of the current connection, nil before the first.
 	gotd atomic.Pointer[telegram.Client]
+	// homeDC is the authenticated primary DC id for routing avatars via FileDC.
+	homeDC atomic.Int32
 	// loggedOut ends the connection as a log out: the person's, or a key
 	// Telegram invalidated (#254, #297).
 	loggedOut loggedOut
@@ -298,6 +300,11 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 		// with. It is built from the proxy section the process started with
 		// (ADR 0017).
 		Resolver: c.endpoint.Resolver,
+		// Keep a multi-connection pool per DC for media downloads so photos,
+		// thumbnails, GIFs and video chunks don't queue on the primary link.
+		FilePoolSize: 8,
+		// Allow Telegram's cached CDN pool path when media redirects to a CDN.
+		AllowCDN: true,
 		// The "v" field carries the application version on every line, so gotd's
 		// own stamp of the same name is dropped and reported once above instead.
 		Logger: logzap.New(withoutField(c.log, "v")),
@@ -357,6 +364,9 @@ func (c *GotdClient) Connect(ctx context.Context, af *AuthFlow, readyCh chan<- s
 		}
 		c.log.Info("authenticated", zap.Int64("user_id", self.ID))
 		c.authorized.Store(true)
+		if dc := savedHomeDC(ctx, sess); dc > 0 {
+			c.homeDC.Store(int32(dc))
+		}
 
 		if onAuth != nil {
 			onAuth(domain.User{ID: self.ID, Username: self.Username, FirstName: self.FirstName, LastName: self.LastName})

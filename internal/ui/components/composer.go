@@ -234,6 +234,39 @@ func (c *Composer) MentionQuery() (string, bool) {
 	return string(before[at+1:]), true
 }
 
+// InlineBotQuery reports whether the composer holds an inline bot invocation
+// ("@botname <query>" or "@botname "). Telegram requires a 3-32 char ASCII
+// username starting with a letter or digit followed immediately by a space.
+func (c *Composer) InlineBotQuery() (botUsername, query string, active bool) {
+	val := c.ta.Value()
+	if !strings.HasPrefix(val, "@") {
+		return "", "", false
+	}
+	sp := strings.IndexByte(val, ' ')
+	if sp < 0 {
+		return "", "", false
+	}
+	if nl := strings.IndexByte(val[:sp], '\n'); nl >= 0 {
+		return "", "", false
+	}
+	uname := val[1:sp]
+	if len(uname) < 3 || len(uname) > 32 {
+		return "", "", false
+	}
+	for i := 0; i < len(uname); i++ {
+		ch := uname[i]
+		isLetter := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+		isDigit := ch >= '0' && ch <= '9'
+		if i == 0 && !isLetter && !isDigit {
+			return "", "", false
+		}
+		if !isLetter && !isDigit && ch != '_' {
+			return "", "", false
+		}
+	}
+	return uname, val[sp+1:], true
+}
+
 // ApplyMention replaces the active @-query with the member's mention text plus a
 // trailing space and records it for entity resolution. The inserted text is
 // "@username" when the member has a public username, otherwise "@"+display name.

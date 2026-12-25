@@ -32,6 +32,11 @@ type throttle struct {
 	// calls wait their turn: each one has taken the token it waits for.
 	tokens float64
 	filled time.Time
+	// mediaTokens / mediaFilled form a separate, higher-rate bucket for
+	// interactive upload.getFile calls so media fetches don't contend with
+	// regular RPCs (while still sharing flood-wait holds).
+	mediaTokens float64
+	mediaFilled time.Time
 	// report is told of a wait somebody runs into; said is, per method, the
 	// last wait it was told of.
 	report func(Throttled)
@@ -65,14 +70,19 @@ func (th *throttle) SetReport(report func(Throttled)) {
 // throttleReserve is the part of the bucket background work never takes, so a
 // call someone is waiting on always finds a token close at hand.
 const (
-	throttleRate    = 20 // calls a second
-	throttleBurst   = 40
-	throttleReserve = throttleBurst / 3
+	throttleRate       = 20 // calls a second
+	throttleBurst      = 40
+	throttleReserve    = throttleBurst / 3
+	mediaThrottleRate  = 60 // interactive upload.getFile calls a second
+	mediaThrottleBurst = 120
 )
 
 func newThrottle(now func() time.Time, sleep func(context.Context, time.Duration) error) *throttle {
+	t := now()
 	return &throttle{
-		now: now, sleep: sleep, held: map[string]time.Time{}, tokens: throttleBurst, filled: now(),
+		now: now, sleep: sleep, held: map[string]time.Time{},
+		tokens: throttleBurst, filled: t,
+		mediaTokens: mediaThrottleBurst, mediaFilled: t,
 		report: func(Throttled) {}, said: map[string]time.Time{},
 	}
 }
@@ -116,6 +126,22 @@ func (th *throttle) take(ctx context.Context) error {
 	}
 }
 
+// takeMedia takes a token from the dedicated interactive media bucket, waiting
+// its turn when empty.
+func (th *throttle) takeMedia(ctx context.Context) error {
+	th.mu.Lock()
+	now := th.now()
+	th.mediaTokens = min(mediaThrottleBurst, th.mediaTokens+now.Sub(th.mediaFilled).Seconds()*mediaThrottleRate)
+	th.mediaFilled = now
+	th.mediaTokens--
+	short := -th.mediaTokens
+	th.mu.Unlock()
+	if short <= 0 {
+		return nil
+	}
+	return th.sleep(ctx, time.Duration(short*float64(time.Second)/mediaThrottleRate))
+}
+
 // sleepCtx waits for d or until ctx ends, whichever comes first.
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	t := time.NewTimer(d)
@@ -137,7 +163,11 @@ func (th *throttle) middleware() telegram.Middleware {
 			if err := th.wait(ctx, op); err != nil {
 				return err
 			}
-			if err := th.take(ctx); err != nil {
+			if op == "upload.getFile" && !priority.IsBackground(ctx) {
+				if err := th.takeMedia(ctx); err != nil {
+					return err
+				}
+			} else if err := th.take(ctx); err != nil {
 				return err
 			}
 			err := next.Invoke(ctx, input, output)

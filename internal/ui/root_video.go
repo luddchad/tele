@@ -131,9 +131,10 @@ func (m RootModel) videoModalBox(imgW, imgH int) (int, int) {
 	return m.modalImageBox(imgW, imgH, 1)
 }
 
-// openVideoSourceCmd obtains a progressive capability before probing. Failure
-// falls back once to the established full-file path, within the playback context.
-func openVideoSourceCmd(ctx context.Context, o Owner, chatID int64, msgID int, tmpDir string, target *videoPlayer, localOnly bool) tea.Cmd {
+// openVideoSourceCmd obtains a progressive capability before probing. When
+// knownW and knownH are positive, ffprobe is skipped entirely so playback
+// starts immediately. Failure falls back once to the full-file path.
+func openVideoSourceCmd(ctx context.Context, o Owner, chatID int64, msgID int, tmpDir string, target *videoPlayer, localOnly bool, knownW, knownH int) tea.Cmd {
 	seq := target.streamSeq
 	return func() tea.Msg {
 		if ctx.Err() != nil {
@@ -151,12 +152,19 @@ func openVideoSourceCmd(ctx context.Context, o Owner, chatID int64, msgID int, t
 			return videoProbedMsg{target: target, err: err}
 		}
 		progressive := strings.HasPrefix(path, "http://127.0.0.1:")
+		if knownW > 0 && knownH > 0 {
+			if ctx.Err() != nil {
+				release()
+				return nil
+			}
+			return videoProbedMsg{target: target, path: path, w: knownW, h: knownH, release: release, progressive: progressive}
+		}
 		probeCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		meta, probeErr := vmedia.ProbeVideo(probeCtx, path)
 		cancel()
 		if probeErr != nil && progressive && ctx.Err() == nil {
 			release()
-			return openVideoSourceCmd(ctx, o, chatID, msgID, tmpDir, target, true)()
+			return openVideoSourceCmd(ctx, o, chatID, msgID, tmpDir, target, true, 0, 0)()
 		}
 		if ctx.Err() != nil {
 			release()
@@ -178,11 +186,10 @@ func mustCellW() float64 { w, _ := media.CellPx(); return w }
 func mustCellH() float64 { _, h := media.CellPx(); return h }
 
 // transmitFrameToID writes a Kitty transmit-and-place for a specific id via
-// tea.Raw. The photo modal uses it for an image shown once; an animation
-// would blank between frames this way (#331), see handleVideoTick.
+// tea.Raw using fast PNG encoding.
 func transmitFrameToID(id uint32, frame image.Image, cols, rows int) tea.Cmd {
 	return func() tea.Msg {
-		seq, err := media.TransmitSeq(id, frame, cols, rows)
+		seq, err := media.TransmitFrameSeq(id, frame, cols, rows)
 		if err != nil {
 			return nil
 		}
@@ -256,7 +263,20 @@ func (m RootModel) openVideoModal(ref domain.DocumentRef, msgID, durSecs int, se
 	m = m.closeVideoPlayer()
 	m.cancelExternalVideo()
 	ctx, cancel := context.WithCancel(m.ctx)
-	cols, rows := m.videoModalBox(16, 9) // provisional box; resized once probed
+	knownW, knownH := ref.Width, ref.Height
+	if knownW <= 0 || knownH <= 0 {
+		if thumb, ok := m.imageCache.Get(ref.ID); ok && thumb != nil {
+			b := thumb.Bounds()
+			if b.Dx() > 0 && b.Dy() > 0 {
+				knownW, knownH = b.Dx(), b.Dy()
+			}
+		}
+	}
+	boxW, boxH := 16, 9
+	if knownW > 0 && knownH > 0 {
+		boxW, boxH = knownW, knownH
+	}
+	cols, rows := m.videoModalBox(boxW, boxH)
 	vp := &videoPlayer{
 		docID:     ref.ID,
 		streamSeq: playbackSequence.Add(1),
@@ -270,7 +290,7 @@ func (m RootModel) openVideoModal(ref domain.DocumentRef, msgID, durSecs int, se
 		rows:      rows,
 	}
 	m.videoPlayer = vp
-	return m, openVideoSourceCmd(ctx, m.owner, m.currentChatID, msgID, m.tmpDir, vp, false)
+	return m, openVideoSourceCmd(ctx, m.owner, m.currentChatID, msgID, m.tmpDir, vp, false, knownW, knownH)
 }
 
 // openVideoModalAlbum opens a video that is part of an album, recording the full
@@ -301,8 +321,8 @@ func (m RootModel) handleVideoProbed(msg videoProbedMsg) (RootModel, tea.Cmd) {
 	cols, rows := m.videoModalBox(msg.w, msg.h)
 	m.videoPlayer.cols = cols
 	m.videoPlayer.rows = rows
-	w := int(float64(cols) * mustCellW())
-	h := int(float64(rows) * mustCellH())
+	w := min(int(float64(cols)*mustCellW()+0.5), 2048)
+	h := min(int(float64(rows)*mustCellH()+0.5), 2048)
 	src, err := vmedia.OpenFrameSource(m.videoPlayer.ctx, msg.path, w, h, videoFPS)
 	if err != nil {
 		return m.videoDecodeFailed(err)
@@ -312,7 +332,18 @@ func (m RootModel) handleVideoProbed(msg videoProbedMsg) (RootModel, tea.Cmd) {
 	m.videoPlayer.posFrames = 0
 	m.videoGeneration++
 	m.videoPlayer.gen = m.videoGeneration
-	return m, videoTickCmd(m.videoPlayer.gen)
+	// Kick off frame 1 immediately rather than waiting a full tick interval.
+	vp := m.videoPlayer
+	vp.readPending = true
+	readCmd := func() tea.Msg {
+		frame, ok := src.Next()
+		var err error
+		if !ok {
+			err = src.Err()
+		}
+		return videoFrameMsg{target: vp, source: src, frame: frame, ok: ok, err: err}
+	}
+	return m, tea.Batch(readCmd, videoTickCmd(vp.gen))
 }
 
 // handleVideoTick swaps the frame written behind on a prior tick onto screen
@@ -357,7 +388,7 @@ func (m RootModel) videoDecodeFailed(err error) (RootModel, tea.Cmd) {
 			vp.release = nil
 		}
 		vp.progressive = false
-		return m, openVideoSourceCmd(vp.ctx, m.owner, vp.chatID, vp.msgID, m.tmpDir, vp, true)
+		return m, openVideoSourceCmd(vp.ctx, m.owner, vp.chatID, vp.msgID, m.tmpDir, vp, true, 0, 0)
 	}
 	return m.closeVideoPlayer(), func() tea.Msg { return errStatus("play video", err) }
 }
@@ -378,8 +409,8 @@ func (m RootModel) handleVideoFrame(msg videoFrameMsg) (RootModel, tea.Cmd) {
 			}
 			return m.videoDecodeFailed(err)
 		}
-		w := int(float64(vp.cols) * mustCellW())
-		h := int(float64(vp.rows) * mustCellH())
+		w := min(int(float64(vp.cols)*mustCellW()+0.5), 2048)
+		h := min(int(float64(vp.rows)*mustCellH()+0.5), 2048)
 		src, err := vmedia.OpenFrameSource(vp.ctx, vp.path, w, h, videoFPS)
 		if err != nil {
 			return m.videoDecodeFailed(err)

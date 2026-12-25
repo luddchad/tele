@@ -8,10 +8,11 @@ import (
 	"image/png"
 	"math/rand/v2"
 	"strings"
+	"sync"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/kitty"
-	"github.com/nfnt/resize"
+	"golang.org/x/image/draw"
 )
 
 // transmitCellPx approximates a cell's pixel width; used only to bound the
@@ -217,11 +218,19 @@ func transmitTargetWidth(curW, cols int, cellW float64) int {
 // width, preserving aspect ratio. See transmitTargetWidth for the rationale.
 func scaleForTransmit(img image.Image, cols int) image.Image {
 	cw, _ := CellPx()
-	target := transmitTargetWidth(img.Bounds().Dx(), cols, cw)
+	b := img.Bounds()
+	srcW, srcH := b.Dx(), b.Dy()
+	if srcW <= 0 || srcH <= 0 {
+		return img
+	}
+	target := transmitTargetWidth(srcW, cols, cw)
 	if target == 0 {
 		return img
 	}
-	return resize.Resize(uint(target), 0, img, resize.Bilinear) // 0 height preserves aspect
+	dstH := max(1, int(float64(srcH)*float64(target)/float64(srcW)+0.5))
+	dst := image.NewNRGBA(image.Rect(0, 0, target, dstH))
+	draw.BiLinear.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
+	return dst
 }
 
 // TransmitSeq encodes a transmit-and-virtual-place sequence for an image scaled
@@ -236,21 +245,68 @@ func TransmitSeq(id uint32, img image.Image, cols, rows int) (string, error) {
 	return buf.String(), nil
 }
 
-// TransmitFrameSeq is TransmitSeq for a frame of an animation. Its PNG is
-// encoded for speed rather than size: at the default level a large frame took
-// longer to encode than a frame lasts, about three times as long as this,
-// for a fifth less data (#331). The kitty package offers no level, so the
-// chunks are written here, the way it writes them.
-func TransmitFrameSeq(id uint32, img image.Image, cols, rows int) (string, error) {
-	img = scaleForTransmit(img, cols)
-	var data bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	if err := enc.Encode(&data, img); err != nil {
+// pngBufPool reuses zlib/encoder scratch buffers across PNG encodes so 15 fps
+// video and rapid photo scrolling avoid repeated large allocations.
+type pngBufPool struct{ pool sync.Pool }
+
+func (p *pngBufPool) Get() *png.EncoderBuffer {
+	if v := p.pool.Get(); v != nil {
+		return v.(*png.EncoderBuffer)
+	}
+	return nil
+}
+
+func (p *pngBufPool) Put(b *png.EncoderBuffer) {
+	p.pool.Put(b)
+}
+
+var (
+	sharedPNGBufPool pngBufPool
+	rawPNGBufPool    = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+)
+
+const maxPooledPNGBufCap = 4 << 20
+
+// fastPNGImage converts *image.YCbCr (standard JPEG decode output) to *image.RGBA
+// once so png.Encoder uses its fast RGBA scanline loop instead of per-pixel
+// color interface conversions.
+func fastPNGImage(img image.Image) image.Image {
+	if ycbcr, ok := img.(*image.YCbCr); ok {
+		b := ycbcr.Bounds()
+		if b.Dx() > 0 && b.Dy() > 0 {
+			dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+			draw.Draw(dst, dst.Bounds(), ycbcr, b.Min, draw.Src)
+			return dst
+		}
+	}
+	return img
+}
+
+// EncodeFramePayload scales img for cols, encodes it as fast-level PNG using
+// pooled buffers, and returns the base64 payload string. Callers can cache this
+// payload across animation loops and wrap it with WrapFramePayload.
+func EncodeFramePayload(img image.Image, cols int) (string, error) {
+	img = fastPNGImage(scaleForTransmit(img, cols))
+	data := rawPNGBufPool.Get().(*bytes.Buffer)
+	data.Reset()
+	defer func() {
+		if data.Cap() <= maxPooledPNGBufCap {
+			rawPNGBufPool.Put(data)
+		}
+	}()
+	enc := png.Encoder{CompressionLevel: png.BestSpeed, BufferPool: &sharedPNGBufPool}
+	if err := enc.Encode(data, img); err != nil {
 		return "", err
 	}
+	return base64.StdEncoding.EncodeToString(data.Bytes()), nil
+}
+
+// WrapFramePayload wraps a base64 PNG payload into chunked Kitty APC graphics
+// sequences targeting image id over cols×rows cells.
+func WrapFramePayload(id uint32, payload string, cols, rows int) string {
 	o := transmitOptions(id, cols, rows)
-	payload := base64.StdEncoding.EncodeToString(data.Bytes())
 	var b strings.Builder
+	b.Grow(len(payload) + (len(payload)/kitty.MaxChunkSize+2)*48)
 	for start := 0; start < len(payload) || start == 0; start += kitty.MaxChunkSize {
 		end := min(start+kitty.MaxChunkSize, len(payload))
 		first, last := start == 0, end == len(payload)
@@ -272,7 +328,20 @@ func TransmitFrameSeq(id uint32, img image.Image, cols, rows int) (string, error
 			break
 		}
 	}
-	return b.String(), nil
+	return b.String()
+}
+
+// TransmitFrameSeq is TransmitSeq for a frame of an animation. Its PNG is
+// encoded for speed rather than size: at the default level a large frame took
+// longer to encode than a frame lasts, about three times as long as this,
+// for a fifth less data (#331). The kitty package offers no level, so the
+// chunks are written here, the way it writes them.
+func TransmitFrameSeq(id uint32, img image.Image, cols, rows int) (string, error) {
+	payload, err := EncodeFramePayload(img, cols)
+	if err != nil {
+		return "", err
+	}
+	return WrapFramePayload(id, payload, cols, rows), nil
 }
 
 // transmitOptions transmits an image as PNG under id and places it virtually

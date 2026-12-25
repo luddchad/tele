@@ -23,6 +23,7 @@ func (DownloadProgress) isEvent() {}
 func (Notification) isEvent()     {}
 func (AccountEnded) isEvent()     {}
 func (MessageGone) isEvent()      {}
+func (PinnedChanged) isEvent()    {}
 func (HostFailure) isEvent()      {}
 func (HostStopping) isEvent()     {}
 
@@ -64,6 +65,12 @@ type MessageGone struct {
 	TopicID int
 	MsgID   int
 	Nearest int
+}
+
+// PinnedChanged reports that pinned messages changed in ChatID, so clients
+// showing that chat refresh their pinned bar.
+type PinnedChanged struct {
+	ChatID int64
 }
 
 // OpSend names a send the queue gave up on. Clients single it out: a refused

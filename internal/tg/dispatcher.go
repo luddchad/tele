@@ -174,6 +174,28 @@ func setupDispatcher(
 		return topicsChanged(ctx, store.Event{ChatID: peerIDFromPeer(upd.Peer), TopicsPage: true})
 	})
 
+	dispatcher.OnPinnedMessages(func(ctx context.Context, _ tg.Entities, upd *tg.UpdatePinnedMessages) error {
+		chatID := peerIDFromPeer(upd.Peer)
+		if chatID == 0 {
+			return nil
+		}
+		select {
+		case mustDeliver <- store.Event{Kind: store.EventPinnedChanged, ChatID: chatID}:
+		case <-ctx.Done():
+		}
+		return nil
+	})
+	dispatcher.OnPinnedChannelMessages(func(ctx context.Context, _ tg.Entities, upd *tg.UpdatePinnedChannelMessages) error {
+		if upd.ChannelID == 0 {
+			return nil
+		}
+		select {
+		case mustDeliver <- store.Event{Kind: store.EventPinnedChanged, ChatID: upd.ChannelID}:
+		case <-ctx.Done():
+		}
+		return nil
+	})
+
 	// handleEditMessage converts an edited message and emits EventEditMessage.
 	// Shared by UpdateEditMessage (users/basic groups) and UpdateEditChannelMessage
 	// (channels/supergroups). No sender-name enrichment: an edit only changes the

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/sorokin-vladimir/tele/internal/domain"
@@ -34,25 +35,33 @@ func (f *mediaFetcher) openVideo(ctx context.Context, chatID int64, msgID int) (
 		return nil, errors.New("video stream requires a video with known size")
 	}
 	identity, size := ref.doc.ID, ref.doc.Size
-	// Called serially by the bounded source; fresh references stay in this
-	// closure, on the owner side. Each range has a bounded network deadline.
+	var refMu sync.RWMutex
+	// Demand reads and sequential read-ahead may call this concurrently; guard
+	// ref so a refreshed file reference is safely shared across both.
 	return videostream.Open(ctx, size, ref.doc.MimeType, func(ctx context.Context, off int64, dst []byte) (int, error) {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
-		read := func() (int, error) {
-			if ref.doc.ID != identity || ref.doc.Size != size {
-				return 0, errors.New("video changed while streaming")
+		read := func() (mediaRef, int, error) {
+			refMu.RLock()
+			cur := ref
+			refMu.RUnlock()
+			if cur.doc.ID != identity || cur.doc.Size != size {
+				return cur, 0, errors.New("video changed while streaming")
 			}
-			return reader.ReadDocumentChunk(ctx, ref.doc, off, dst)
+			n, err := reader.ReadDocumentChunk(ctx, cur.doc, off, dst)
+			return cur, n, err
 		}
-		n, err := read()
+		used, n, err := read()
 		if telerr.Of(err) == telerr.StaleReference {
-			fresh, refreshErr := f.refreshReference(ctx, chatID, msgID, ref)
+			fresh, refreshErr := f.refreshReference(ctx, chatID, msgID, used)
 			if refreshErr != nil {
 				return 0, refreshErr
 			}
+			refMu.Lock()
 			ref = fresh
-			return read() // exactly one retry of the same range
+			refMu.Unlock()
+			_, n, err = read() // exactly one retry of the same range
+			return n, err
 		}
 		if telerr.Of(err) == telerr.Network {
 			timer := time.NewTimer(150 * time.Millisecond)
@@ -61,7 +70,8 @@ func (f *mediaFetcher) openVideo(ctx context.Context, chatID int64, msgID int) (
 			case <-ctx.Done():
 				return 0, ctx.Err()
 			case <-timer.C:
-				return read() // one transient retry, no background retry loop
+				_, n, err = read() // one transient retry, no background retry loop
+				return n, err
 			}
 		}
 		return n, err

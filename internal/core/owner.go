@@ -127,6 +127,11 @@ type Owner struct {
 	// Telegram address. See stickers.go.
 	stickerDocs *stickerDocCache
 
+	// inlineBots caches resolved @usernames (including non-inline hits) and
+	// inlineThumbs remembers server-side thumbnail refs for inline results.
+	inlineBots   *inlineBotCache
+	inlineThumbs *inlineThumbCache
+
 	// outbox is the durable send queue. Sends are handed to it and drained by
 	// one worker; nothing about a send lives in a client's memory (#193).
 	outbox *outbox.Store
@@ -169,6 +174,8 @@ func New(cfg *config.Config, log *zap.Logger, st *state.State, client Connection
 	o.media = newMediaFetcher(client, st, log)
 	o.avatars = newAvatarFetcher(client, log)
 	o.stickerDocs = newStickerDocCache()
+	o.inlineBots = newInlineBotCache()
+	o.inlineThumbs = newInlineThumbCache()
 	if client != nil {
 		o.events = client.Updates()
 	}

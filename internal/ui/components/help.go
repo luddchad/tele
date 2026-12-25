@@ -60,6 +60,7 @@ var actionDisplayOrder = []keys.Action{
 	keys.ActionCopyMessage, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
 	keys.ActionOpenInViewer, keys.ActionOpenExternal,
 	keys.ActionPlayVoice, keys.ActionDownloadFile, keys.ActionJumpToOriginal,
+	keys.ActionJumpPinned, keys.ActionShowPinned,
 	keys.ActionShowProfile,
 	keys.ActionMarkRead, keys.ActionMarkUnread, keys.ActionMute, keys.ActionUnmute,
 	keys.ActionArchive, keys.ActionUnarchive, keys.ActionAddToFolder, keys.ActionAttach,
@@ -190,6 +191,15 @@ func extraHelpSections() []helpSection {
 				{Key: "h/l", Desc: "previous / next sticker"},
 				{Key: "enter", Desc: "open pack / send sticker"},
 				{Key: "esc", Desc: "close"},
+			},
+		},
+		{
+			Title: "Inline bots (@gif, @pic, …)",
+			Rows: []helpRow{
+				{Key: "@bot query", Desc: "query any inline bot in composer"},
+				{Key: "←/→/↑/↓", Desc: "select result"},
+				{Key: "enter", Desc: "send selected result"},
+				{Key: "esc", Desc: "close popup"},
 			},
 		},
 		{

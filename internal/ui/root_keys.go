@@ -236,6 +236,22 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
+	if m.pinnedPicker != nil {
+		newPicker, res := m.pinnedPicker.Update(msg)
+		if !res.Open {
+			m.pinnedPicker = nil
+			if res.JumpID != 0 {
+				if m.chat != nil {
+					m.chat.SetPinnedIndex(res.JumpIdx)
+				}
+				return m.jumpToPinnedMsg(res.JumpID)
+			}
+			return m, nil
+		}
+		m.pinnedPicker = newPicker
+		return m, nil
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -248,6 +264,28 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	// In insert mode, bypass global bindings and pass key directly to chat/composer
 	if m.focus == FocusChat && m.vimState.Mode == keys.ModeInsert {
+		// While the inline bot popup is open it owns navigation/selection keys.
+		if m.inlinePopup != nil {
+			norm := keys.NormalizeKey(keyStr)
+			switch norm {
+			case "up", "down", "ctrl+j", "ctrl+k", "ctrl+n", "ctrl+p", "pgup", "pgdown", "esc":
+				newPopup, cmd := m.inlinePopup.Update(msg)
+				m.inlinePopup = newPopup
+				return m, tea.Batch(cmd, m.updateInlinePreviewsCmd())
+			case "left", "right", "ctrl+h", "ctrl+l":
+				if m.inlinePopup.IsGallery() {
+					newPopup, cmd := m.inlinePopup.Update(msg)
+					m.inlinePopup = newPopup
+					return m, tea.Batch(cmd, m.updateInlinePreviewsCmd())
+				}
+			case "enter":
+				if m.inlinePopup.HasSelection() {
+					newPopup, cmd := m.inlinePopup.Update(msg)
+					m.inlinePopup = newPopup
+					return m, cmd
+				}
+			}
+		}
 		// While the mention popup is open it owns navigation/selection keys.
 		// ctrl+j/ctrl+k move the cursor without leaving insert mode, where plain
 		// j/k must stay literal text.
@@ -281,8 +319,9 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		newPane, cmd := m.chat.Update(msg)
 		m.chat = newPane.(*screens.ChatModel)
+		inlineCmd := m.syncInlinePopup()
 		mentionCmd := m.syncMentionPopup()
-		return m, tea.Batch(cmd, mentionCmd, m.markReadCmd())
+		return m, tea.Batch(cmd, inlineCmd, mentionCmd, m.markReadCmd())
 	}
 
 	if m.vimState.Mode == keys.ModeVisual && m.isModifiedQuit(msg) {
@@ -395,6 +434,8 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.chat.Close()
 		m.chat.SetMessages(nil)
 		m.chatMsgs = nil
+		m.pinnedPicker = nil
+		m.pinnedSeq++
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
 			// The owner cannot see the screen: leaving a chat has to be reported
@@ -444,6 +485,14 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, copyToClipboardCmd(text)
 		}
 		return m, nil
+	}
+
+	if action == keys.ActionJumpPinned && m.focus == FocusChat {
+		return m.handleJumpPinned()
+	}
+
+	if action == keys.ActionShowPinned && m.focus == FocusChat {
+		return m.handleShowPinned()
 	}
 
 	if action == keys.ActionPlayVoice && m.focus == FocusChat {

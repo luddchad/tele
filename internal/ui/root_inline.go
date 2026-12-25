@@ -1,0 +1,535 @@
+package ui
+
+import (
+	"fmt"
+	"image"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/sorokin-vladimir/tele/internal/domain"
+	"github.com/sorokin-vladimir/tele/internal/ui/components"
+	"github.com/sorokin-vladimir/tele/internal/ui/layout"
+	"github.com/sorokin-vladimir/tele/internal/ui/media"
+	"github.com/sorokin-vladimir/tele/internal/ui/theme"
+)
+
+const (
+	inlineDebounceDelay       = 150 * time.Millisecond
+	inlineGridKeyBase   int64 = -2100
+)
+
+func inlineGridKey(cell int) int64 { return inlineGridKeyBase - int64(cell) }
+
+func inlineThumbCacheKey(qid int64, resultID string) string {
+	return fmt.Sprintf("%d:%s", qid, resultID)
+}
+
+type inlineDebounceMsg struct {
+	seq    int
+	chatID int64
+	bot    string
+	query  string
+}
+
+type inlineResultsLoadedMsg struct {
+	seq    int
+	chatID int64
+	bot    string
+	query  string
+	append bool
+	res    domain.InlineBotResults
+	err    error
+}
+
+type inlineThumbReadyMsg struct {
+	queryID  int64
+	resultID string
+	img      image.Image
+}
+
+type inlineSendFailedMsg struct{ err error }
+
+func (m RootModel) inlineChatBoxWidth() int {
+	if m.sidebarHidden {
+		return m.width
+	}
+	if m.hasVisibleFolders() {
+		_, _, chatW := layout.SplitThree(m.width, 18, 0.30)
+		return chatW
+	}
+	_, rightW := layout.SplitHorizontal(m.width, m.height, 0.30)
+	return rightW - 2*borderSize + 2
+}
+
+func (m RootModel) inlineGridColsForWidth() int {
+	chatBoxW := m.inlineChatBoxWidth()
+	if chatBoxW >= 64 {
+		return 4
+	}
+	if chatBoxW >= 48 {
+		return 3
+	}
+	return 2
+}
+
+func (m *RootModel) syncInlinePopup() tea.Cmd {
+	if m.owner == nil || m.currentChatID == 0 {
+		return m.closeInlinePopup()
+	}
+	bot, query, active := m.chat.ComposerInlineBotQuery()
+	if !active {
+		return m.closeInlinePopup()
+	}
+	botKey := strings.ToLower(bot)
+	if known, ok := m.inlineKnownBots[botKey]; ok && !known {
+		return m.closeInlinePopup()
+	}
+	if bot == m.inlineLastBot && query == m.inlineLastQuery {
+		return nil
+	}
+	m.inlineLastBot = bot
+	m.inlineLastQuery = query
+	m.inlineQuerySeq++
+	seq := m.inlineQuerySeq
+	chatID := m.currentChatID
+
+	var clearCmd tea.Cmd
+	if known, ok := m.inlineKnownBots[botKey]; ok && known {
+		if m.inlinePopup == nil {
+			m.inlinePopup = components.NewInlinePopup(bot, query)
+		} else {
+			m.inlinePopup.SetLoading(bot, query)
+		}
+		clearCmd = m.clearInlinePreviews()
+	}
+	tick := tea.Tick(inlineDebounceDelay, func(time.Time) tea.Msg {
+		return inlineDebounceMsg{seq: seq, chatID: chatID, bot: bot, query: query}
+	})
+	return tea.Batch(clearCmd, tick)
+}
+
+func (m *RootModel) closeInlinePopup() tea.Cmd {
+	hadPopup := m.inlinePopup != nil
+	m.inlinePopup = nil
+	m.inlineLastBot = ""
+	m.inlineLastQuery = ""
+	m.inlineQuerySeq++
+	if hadPopup {
+		return m.clearInlinePreviews()
+	}
+	m.inlineThumbs = nil
+	m.inlineThumbFetching = nil
+	return nil
+}
+
+func (m RootModel) handleInlineDebounce(msg inlineDebounceMsg) (RootModel, tea.Cmd) {
+	if m.owner == nil || msg.seq != m.inlineQuerySeq || msg.chatID != m.currentChatID {
+		return m, nil
+	}
+	ctx, owner := m.ctx, m.owner
+	return m, func() tea.Msg {
+		res, err := owner.QueryInlineBot(ctx, msg.chatID, msg.bot, msg.query, "")
+		return inlineResultsLoadedMsg{
+			seq:    msg.seq,
+			chatID: msg.chatID,
+			bot:    msg.bot,
+			query:  msg.query,
+			res:    res,
+			err:    err,
+		}
+	}
+}
+
+func (m RootModel) handleInlineLoadMore(msg components.InlineLoadMoreMsg) (RootModel, tea.Cmd) {
+	if m.owner == nil || m.inlinePopup == nil || m.currentChatID == 0 {
+		return m, nil
+	}
+	ctx, owner, chatID, seq := m.ctx, m.owner, m.currentChatID, m.inlineQuerySeq
+	return m, func() tea.Msg {
+		res, err := owner.QueryInlineBot(ctx, chatID, msg.BotUsername, msg.Query, msg.Offset)
+		return inlineResultsLoadedMsg{
+			seq:    seq,
+			chatID: chatID,
+			bot:    msg.BotUsername,
+			query:  msg.Query,
+			append: true,
+			res:    res,
+			err:    err,
+		}
+	}
+}
+
+func (m RootModel) handleInlineResultsLoaded(msg inlineResultsLoadedMsg) (RootModel, tea.Cmd) {
+	if msg.seq != m.inlineQuerySeq || msg.chatID != m.currentChatID {
+		return m, nil
+	}
+	if m.inlineKnownBots == nil {
+		m.inlineKnownBots = make(map[string]bool)
+	}
+	botKey := strings.ToLower(msg.bot)
+	if msg.err != nil {
+		if m.inlinePopup != nil && !msg.append {
+			m.inlinePopup.SetError(msg.err.Error())
+		}
+		return m, nil
+	}
+	if msg.res.NotInlineBot {
+		m.inlineKnownBots[botKey] = false
+		return m, m.closeInlinePopup()
+	}
+	m.inlineKnownBots[botKey] = true
+	if m.inlinePopup == nil {
+		m.inlinePopup = components.NewInlinePopup(msg.bot, msg.query)
+	}
+	if msg.append {
+		m.inlinePopup.AppendResults(msg.res)
+		m.inlinePopup.SetGridCols(m.inlineGridColsForWidth())
+		return m, m.updateInlinePreviewsCmd()
+	}
+	clearCmd := m.clearInlinePreviews()
+	m.inlinePopup.SetResults(msg.res)
+	m.inlinePopup.SetGridCols(m.inlineGridColsForWidth())
+	return m, tea.Batch(clearCmd, m.updateInlinePreviewsCmd())
+}
+
+func (m RootModel) handleInlineResultSelected(msg components.InlineResultSelectedMsg) (RootModel, tea.Cmd) {
+	replyID := m.chat.ReplyToMsgID()
+	topicID := m.currentTopicID
+	chatID := m.currentChatID
+	m.chat.ClearComposer()
+	clearCmd := m.closeInlinePopup()
+	if m.owner == nil || chatID == 0 {
+		return m, clearCmd
+	}
+	ctx, owner := m.ctx, m.owner
+	sendCmd := func() tea.Msg {
+		if err := owner.SendInlineBotResult(ctx, chatID, msg.QueryID, msg.Result.ID, replyID, topicID); err != nil {
+			return inlineSendFailedMsg{err: err}
+		}
+		return nil
+	}
+	return m, tea.Batch(clearCmd, sendCmd)
+}
+
+func (m RootModel) handleInlineSendFailed(msg inlineSendFailedMsg) (RootModel, tea.Cmd) {
+	return m, func() tea.Msg { return errStatus("inline bot", msg.err) }
+}
+
+func (m RootModel) handleCloseInlinePopup() (RootModel, tea.Cmd) {
+	return m, m.closeInlinePopup()
+}
+
+func (m *RootModel) clearInlinePreviews() tea.Cmd {
+	m.inlineThumbs = nil
+	m.inlineThumbFetching = nil
+	if m.imageMode != media.ModeKitty {
+		return nil
+	}
+	cmds := make([]tea.Cmd, 0, components.InlineMaxGridCells)
+	for cell := range components.InlineMaxGridCells {
+		id := m.kittyStore.IDFor(inlineGridKey(cell))
+		cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m RootModel) transmitInlineCellCmd(cell int, img image.Image, maxCols, maxRows int) tea.Cmd {
+	b := img.Bounds()
+	cols, rows := boundedImageBox(b.Dx(), b.Dy(), maxCols, maxRows)
+	id := m.kittyStore.IDFor(inlineGridKey(cell))
+	return transmitFrameToID(id, img, cols, rows)
+}
+
+func (m *RootModel) updateInlinePreviewsCmd() tea.Cmd {
+	if m.inlinePopup == nil || m.owner == nil {
+		return nil
+	}
+	if m.inlineThumbs == nil {
+		m.inlineThumbs = make(map[string]image.Image)
+	}
+	if m.inlineThumbFetching == nil {
+		m.inlineThumbFetching = make(map[string]bool)
+	}
+	qid := m.inlinePopup.QueryID()
+	var cmds []tea.Cmd
+
+	startFetch := func(rid string) {
+		key := inlineThumbCacheKey(qid, rid)
+		if m.inlineThumbFetching[key] {
+			return
+		}
+		m.inlineThumbFetching[key] = true
+		ctx, owner := m.ctx, m.owner
+		cmds = append(cmds, func() tea.Msg {
+			path, err := owner.FetchInlineResultThumb(ctx, qid, rid)
+			if err != nil {
+				return inlineThumbReadyMsg{queryID: qid, resultID: rid}
+			}
+			img, derr := decodeImageFile(path)
+			if derr != nil {
+				return inlineThumbReadyMsg{queryID: qid, resultID: rid}
+			}
+			return inlineThumbReadyMsg{queryID: qid, resultID: rid, img: img}
+		})
+	}
+
+	if m.inlinePopup.IsGallery() {
+		m.inlinePopup.SetGridCols(m.inlineGridColsForWidth())
+		start, end := m.inlinePopup.VisibleRange()
+		usedCells := 0
+		for cell, idx := 0, start; idx < end && cell < components.InlineMaxGridCells; cell, idx = cell+1, idx+1 {
+			usedCells = cell + 1
+			res, ok := m.inlinePopup.Result(idx)
+			if !ok || !res.HasThumb {
+				if m.imageMode == media.ModeKitty {
+					id := m.kittyStore.IDFor(inlineGridKey(cell))
+					cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+				}
+				continue
+			}
+			key := inlineThumbCacheKey(qid, res.ID)
+			if img, cached := m.inlineThumbs[key]; cached && img != nil {
+				if m.imageMode == media.ModeKitty {
+					cmds = append(cmds, m.transmitInlineCellCmd(cell, img, components.InlineCellCols, components.InlineCellImgRows))
+				}
+			} else {
+				if m.imageMode == media.ModeKitty {
+					id := m.kittyStore.IDFor(inlineGridKey(cell))
+					cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+				}
+				startFetch(res.ID)
+			}
+		}
+		if m.imageMode == media.ModeKitty {
+			for cell := usedCells; cell < components.InlineMaxGridCells; cell++ {
+				id := m.kittyStore.IDFor(inlineGridKey(cell))
+				cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+			}
+		}
+		// Prefetch the next gallery page's thumbnails into memory without
+		// transmitting them to Kitty so paging feels instant.
+		if pageSize := end - start; pageSize > 0 {
+			for idx := end; idx < end+pageSize; idx++ {
+				res, ok := m.inlinePopup.Result(idx)
+				if !ok {
+					break
+				}
+				if !res.HasThumb {
+					continue
+				}
+				key := inlineThumbCacheKey(qid, res.ID)
+				if _, cached := m.inlineThumbs[key]; !cached {
+					startFetch(res.ID)
+				}
+			}
+		}
+		return tea.Batch(cmds...)
+	}
+
+	// Non-gallery list mode: preview the single selected result in cell 0.
+	if m.imageMode != media.ModeKitty {
+		return nil
+	}
+	res, ok := m.inlinePopup.Selected()
+	if !ok || !res.HasThumb {
+		id := m.kittyStore.IDFor(inlineGridKey(0))
+		return func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() }
+	}
+	key := inlineThumbCacheKey(qid, res.ID)
+	if img, cached := m.inlineThumbs[key]; cached && img != nil {
+		return m.transmitInlineCellCmd(0, img, components.InlinePreviewCols, components.InlinePreviewRows)
+	}
+	id := m.kittyStore.IDFor(inlineGridKey(0))
+	cmds = append(cmds, func() tea.Msg { return tea.Raw(media.DeleteSeq(id))() })
+	startFetch(res.ID)
+	return tea.Batch(cmds...)
+}
+
+func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, tea.Cmd) {
+	key := inlineThumbCacheKey(msg.queryID, msg.resultID)
+	delete(m.inlineThumbFetching, key)
+	if m.inlinePopup == nil || m.inlinePopup.QueryID() != msg.queryID || msg.img == nil {
+		return m, nil
+	}
+	if m.inlineThumbs == nil {
+		m.inlineThumbs = make(map[string]image.Image)
+	}
+	m.inlineThumbs[key] = msg.img
+	if m.imageMode != media.ModeKitty {
+		return m, nil
+	}
+	if m.inlinePopup.IsGallery() {
+		start, end := m.inlinePopup.VisibleRange()
+		for cell, idx := 0, start; idx < end && cell < components.InlineMaxGridCells; cell, idx = cell+1, idx+1 {
+			if r, ok := m.inlinePopup.Result(idx); ok && r.ID == msg.resultID {
+				return m, m.transmitInlineCellCmd(cell, msg.img, components.InlineCellCols, components.InlineCellImgRows)
+			}
+		}
+		return m, nil
+	}
+	cur, ok := m.inlinePopup.Selected()
+	if !ok || cur.ID != msg.resultID {
+		return m, nil
+	}
+	return m, m.transmitInlineCellCmd(0, msg.img, components.InlinePreviewCols, components.InlinePreviewRows)
+}
+
+func (m RootModel) inlineGalleryCellLines(cell, idx int, r domain.InlineBotResult, selected bool) []string {
+	bg := theme.S().PickerBg
+	var imgLines []string
+	key := inlineThumbCacheKey(m.inlinePopup.QueryID(), r.ID)
+	if img, ok := m.inlineThumbs[key]; ok && img != nil {
+		if m.imageMode == media.ModeKitty {
+			b := img.Bounds()
+			cols, rows := boundedImageBox(b.Dx(), b.Dy(), components.InlineCellCols, components.InlineCellImgRows)
+			id := m.kittyStore.IDFor(inlineGridKey(cell))
+			imgLines = centerKittyBlock(
+				media.PlaceholderLines(id, cols, rows),
+				cols, rows,
+				components.InlineCellCols, components.InlineCellImgRows,
+			)
+		} else {
+			raw := media.RenderBlockArt(img, components.InlineCellCols)
+			for i := 0; i < components.InlineCellImgRows; i++ {
+				if i < len(raw) {
+					imgLines = append(imgLines, raw[i])
+				} else {
+					imgLines = append(imgLines, bg.Render(theme.Pad(components.InlineCellCols)))
+				}
+			}
+		}
+	} else {
+		imgLines = make([]string, components.InlineCellImgRows)
+		blank := bg.Render(theme.Pad(components.InlineCellCols))
+		mid := components.InlineCellImgRows / 2
+		for i := range imgLines {
+			if i == mid {
+				imgLines[i] = theme.S().MentionStatus.Render(components.FixedWidthLine("      …", components.InlineCellCols))
+			} else {
+				imgLines[i] = blank
+			}
+		}
+	}
+	footer := components.InlineCellFooter(idx, r, selected, components.InlineCellCols)
+	return append(imgLines, footer)
+}
+
+func (m RootModel) inlinePopupView(base string, chatPanelLeft, chatBoxW int) string {
+	p := m.inlinePopup
+	if p == nil {
+		return base
+	}
+	if p.IsGallery() {
+		gridCols := 2
+		if chatBoxW >= 64 {
+			gridCols = 4
+		} else if chatBoxW >= 48 {
+			gridCols = 3
+		}
+		p.SetGridCols(gridCols)
+		const gap = " "
+		gridW := gridCols*components.InlineCellCols + (gridCols - 1)
+		start, end := p.VisibleRange()
+		selIdx, _ := p.SelectedIndex()
+		bg := theme.S().PickerBg
+
+		blankCell := make([]string, components.InlineCellRows)
+		blankLine := bg.Render(theme.Pad(components.InlineCellCols))
+		for i := range blankCell {
+			blankCell[i] = blankLine
+		}
+
+		var content []string
+		for r := 0; r < components.InlineGridRows; r++ {
+			cells := make([][]string, gridCols)
+			for c := 0; c < gridCols; c++ {
+				cell := r*gridCols + c
+				idx := start + cell
+				if idx < end {
+					res, _ := p.Result(idx)
+					cells[c] = m.inlineGalleryCellLines(cell, idx, res, idx == selIdx)
+				} else {
+					cells[c] = blankCell
+				}
+			}
+			for line := 0; line < components.InlineCellRows; line++ {
+				var row string
+				for c := 0; c < gridCols; c++ {
+					if c > 0 {
+						row += bg.Render(gap)
+					}
+					row += cells[c][line]
+				}
+				content = append(content, row)
+			}
+		}
+
+		box := modalBoxLines(content, gridW, p.Title(), p.Hint(), "")
+		boxW := gridW + 2
+		top := m.height - 1 - m.chat.ComposerHeight() - len(box)
+		if top < 0 {
+			top = 0
+		}
+		left := chatPanelLeft + 1
+		return stampBoxOverlay(base, box, top, left, boxW, m.height)
+	}
+
+	availInner := chatBoxW - 4
+	if availInner < 20 {
+		availInner = 20
+	}
+	showPreview := m.imageMode == media.ModeKitty && chatBoxW >= 54
+	listW := availInner
+	if showPreview {
+		listW = availInner - components.InlinePreviewCols - 1
+		if listW < 24 {
+			showPreview = false
+			listW = availInner
+		}
+	}
+	leftLines := p.LeftPaneLines(listW)
+	content := leftLines
+	innerW := listW
+	if showPreview {
+		var rightLines []string
+		cur, ok := p.Selected()
+		var img image.Image
+		if ok {
+			img = m.inlineThumbs[inlineThumbCacheKey(p.QueryID(), cur.ID)]
+		}
+		if img != nil {
+			b := img.Bounds()
+			cols, rows := boundedImageBox(b.Dx(), b.Dy(), components.InlinePreviewCols, components.InlinePreviewRows)
+			id := m.kittyStore.IDFor(inlineGridKey(0))
+			rightLines = centerKittyBlock(
+				media.PlaceholderLines(id, cols, rows),
+				cols, rows,
+				components.InlinePreviewCols, components.InlinePreviewRows,
+			)
+		} else {
+			bg := theme.S().PickerBg
+			rightLines = make([]string, components.InlinePreviewRows)
+			blank := bg.Render(theme.Pad(components.InlinePreviewCols))
+			for i := range rightLines {
+				rightLines[i] = blank
+			}
+		}
+		sep := theme.S().PickerBg.Render(" ")
+		content = make([]string, components.InlinePopupMaxRows)
+		for i := range content {
+			content[i] = leftLines[i] + sep + rightLines[i]
+		}
+		innerW = listW + 1 + components.InlinePreviewCols
+	}
+
+	box := modalBoxLines(content, innerW, p.Title(), p.Hint(), "")
+	boxW := innerW + 2
+	top := m.height - 1 - m.chat.ComposerHeight() - len(box)
+	if top < 0 {
+		top = 0
+	}
+	left := chatPanelLeft + 1
+	return stampBoxOverlay(base, box, top, left, boxW, m.height)
+}

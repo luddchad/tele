@@ -131,6 +131,8 @@ type DocumentRef struct {
 	MimeType      string
 	FileName      string
 	Size          int64
+	Width         int `json:",omitempty"`
+	Height        int `json:",omitempty"`
 }
 
 // MediaKind classifies the media a message carries, for display purposes.
@@ -490,4 +492,33 @@ func (a TypingAction) Label() string {
 	default:
 		return ""
 	}
+}
+
+// InlineBotResult is one client-safe entry returned by an inline bot query
+// (messages.getInlineBotResults). It carries no Telegram addresses (AccessHash
+// or FileReference); thumbnail downloads are resolved server-side by (queryID,
+// resultID).
+type InlineBotResult struct {
+	ID          string
+	Type        string
+	Title       string
+	Description string
+	URL         string
+	HasThumb    bool
+	Width       int
+	Height      int
+}
+
+// InlineBotResults is the answer to one inline bot query.
+type InlineBotResults struct {
+	QueryID      int64
+	BotUsername  string
+	Placeholder  string
+	Gallery      bool
+	NextOffset   string
+	SwitchPMText string
+	Results      []InlineBotResult
+	// NotInlineBot is true when the resolved username does not exist, is not a
+	// bot, or has inline mode disabled (BOT_INLINE_DISABLED).
+	NotInlineBot bool
 }

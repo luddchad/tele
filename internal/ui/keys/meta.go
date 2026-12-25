@@ -79,6 +79,8 @@ var defaultLabels = map[Action]Label{
 	ActionDeleteRevoke:     {Short: "for everyone", Long: "delete for everyone"},
 	ActionDeleteMe:         {Short: "for me", Long: "delete for me"},
 	ActionJumpToOriginal:   {Short: "jump", Long: "jump to original"},
+	ActionJumpPinned:       {Short: "pinned", Long: "jump to pinned message"},
+	ActionShowPinned:       {Short: "all pinned", Long: "list pinned messages"},
 	ActionOpenInViewer:     {Short: "open", Long: "open photo, video, link, or bot buttons"},
 	ActionOpenExternal:     {Short: "open ext", Long: "open externally (Quick Look on macOS)"},
 	ActionPlayVoice:        {Short: "play"},

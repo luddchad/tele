@@ -11,12 +11,14 @@ type PhotoReadyMsg struct {
 	Image   image.Image
 }
 
-// gifFileReadyMsg carries the temp-file path of a downloaded GIF (the full MP4),
-// ready to be decoded into frames.
+// gifFileReadyMsg carries the file path of a downloaded GIF (the full MP4),
+// ready to be decoded into frames. cached indicates the file lives in the
+// persistent media cache and must not be deleted after decoding.
 type gifFileReadyMsg struct {
-	docID int64
-	msgID int
-	path  string
+	docID  int64
+	msgID  int
+	path   string
+	cached bool
 }
 
 // gifFramesReadyMsg carries the decoded frames of a GIF, ready to cache and loop.
@@ -79,10 +81,14 @@ type kittyEncodedMsg struct {
 	photoID int64
 	id      uint32 // the image id the photo was encoded for
 	cols    int
+	rows    int
 	seq     string
 	// behind says the frame goes under the photo's back id, to be swapped in
 	// at the next tick of its animation (#331).
 	behind bool
+	// payload and frameIdx cache encoded GIF frames for loop 2+ reuse.
+	payload  string
+	frameIdx int
 }
 
 // gifFrameFailedMsg reports that a frame of an animated photo failed to

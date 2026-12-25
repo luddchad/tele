@@ -67,12 +67,10 @@ func TestSourceShortChunkAndCancelledWaiter(t *testing.T) {
 	_, err := s.readAt(context.Background(), make([]byte, 5), 0)
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 	require.Zero(t, s.cache.Len())
-	s.gate <- struct{}{}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err = s.load(ctx, 0)
 	require.ErrorIs(t, err, context.Canceled)
-	<-s.gate
 }
 
 func TestTwoGiBSeeksStayBounded(t *testing.T) {
@@ -120,4 +118,39 @@ func TestSourceQueuedReadCancellation(t *testing.T) {
 	require.ErrorIs(t, <-waiterDone, context.Canceled, "queued read must not wait for the active RPC")
 	cancel()
 	require.ErrorIs(t, <-leaderDone, context.Canceled)
+}
+
+func TestSourceSequentialPrefetch(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var mu sync.Mutex
+	requested := map[int64]int{}
+	s := newSourceWithPrefetch(ctx, 6*ChunkSize, func(_ context.Context, off int64, b []byte) (int, error) {
+		mu.Lock()
+		requested[off]++
+		mu.Unlock()
+		return len(b), nil
+	})
+	// Sequential reads 0 -> ChunkSize trigger read-ahead for 2*ChunkSize and 3*ChunkSize.
+	_, err := s.readAt(ctx, make([]byte, 16), 0)
+	require.NoError(t, err)
+	_, err = s.readAt(ctx, make([]byte, 16), ChunkSize)
+	require.NoError(t, err)
+	s.waitPrefetch()
+
+	mu.Lock()
+	require.Equal(t, 1, requested[0])
+	require.Equal(t, 1, requested[ChunkSize])
+	require.Equal(t, 1, requested[2*ChunkSize], "sequential read must prefetch +1 chunk")
+	require.Equal(t, 1, requested[3*ChunkSize], "sequential read must prefetch +2 chunks")
+	require.Zero(t, requested[4*ChunkSize], "prefetch stays bounded")
+	mu.Unlock()
+
+	// Non-sequential jump does not trigger read-ahead.
+	_, err = s.readAt(ctx, make([]byte, 16), 5*ChunkSize)
+	require.NoError(t, err)
+	s.waitPrefetch()
+	mu.Lock()
+	require.Equal(t, 1, requested[5*ChunkSize])
+	mu.Unlock()
 }

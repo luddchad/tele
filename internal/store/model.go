@@ -40,6 +40,9 @@ const (
 	// named in Event.MsgIDs again, or the first page when Event.TopicsPage is
 	// set, since only that page states the order topics are pinned in.
 	EventTopicsChanged
+	// EventPinnedChanged reports that the pinned messages in Event.ChatID
+	// changed server-side.
+	EventPinnedChanged
 )
 
 type Event struct {

@@ -217,6 +217,10 @@ func (r *recorder) SearchMessages(_ context.Context, scope project.SearchScope, 
 	err := r.took("SearchMessages", scope, text, after, limit)
 	return result[project.SearchPage](r, "SearchMessages", 0), err
 }
+func (r *recorder) PinnedMessages(_ context.Context, h domain.HistoryKey) ([]domain.Message, error) {
+	err := r.took("PinnedMessages", h)
+	return result[[]domain.Message](r, "PinnedMessages", 0), err
+}
 func (r *recorder) FolderFilters(_ context.Context) ([]domain.FolderFilter, error) {
 	err := r.took("FolderFilters")
 	return result[[]domain.FolderFilter](r, "FolderFilters", 0), err
@@ -291,4 +295,15 @@ func (r *recorder) FetchStickerDocument(_ context.Context, docID int64) (string,
 func (r *recorder) FetchStickerDocumentThumb(_ context.Context, docID int64) (string, error) {
 	err := r.took("FetchStickerDocumentThumb", docID)
 	return result[string](r, "FetchStickerDocumentThumb", 0), err
+}
+func (r *recorder) QueryInlineBot(_ context.Context, chatID int64, botUsername, query, offset string) (domain.InlineBotResults, error) {
+	err := r.took("QueryInlineBot", chatID, botUsername, query, offset)
+	return result[domain.InlineBotResults](r, "QueryInlineBot", 0), err
+}
+func (r *recorder) SendInlineBotResult(_ context.Context, chatID int64, queryID int64, resultID string, replyToMsgID, topicID int) error {
+	return r.took("SendInlineBotResult", chatID, queryID, resultID, replyToMsgID, topicID)
+}
+func (r *recorder) FetchInlineResultThumb(_ context.Context, queryID int64, resultID string) (string, error) {
+	err := r.took("FetchInlineResultThumb", queryID, resultID)
+	return result[string](r, "FetchInlineResultThumb", 0), err
 }

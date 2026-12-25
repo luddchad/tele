@@ -196,3 +196,19 @@ func TestNewestUnreadReaction_SpellsTheEmojiInEmojiPresentation(t *testing.T) {
 	assert.Equal(t, "\U0001F54A\U0000FE0F", emoji)
 	assert.Equal(t, int64(1700000000), date.Unix())
 }
+
+func TestBuildDocumentRef_ExtractsVideoDimensions(t *testing.T) {
+	doc := &tg.Document{
+		ID:       99,
+		MimeType: "video/mp4",
+		Size:     12345,
+		Attributes: []tg.DocumentAttributeClass{
+			&tg.DocumentAttributeFilename{FileName: "clip.mp4"},
+			&tg.DocumentAttributeVideo{W: 1280, H: 720, Duration: 10},
+		},
+	}
+	ref := buildDocumentRef(doc)
+	assert.Equal(t, "clip.mp4", ref.FileName)
+	assert.Equal(t, 1280, ref.Width)
+	assert.Equal(t, 720, ref.Height)
+}

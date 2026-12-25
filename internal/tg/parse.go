@@ -296,9 +296,16 @@ func buildDocumentRef(doc *tg.Document) *domain.DocumentRef {
 		ThumbSize:     pickThumbSize(doc.Thumbs),
 	}
 	for _, a := range doc.Attributes {
-		if fn, ok := a.(*tg.DocumentAttributeFilename); ok {
-			ref.FileName = fn.FileName
-			break
+		switch at := a.(type) {
+		case *tg.DocumentAttributeFilename:
+			if ref.FileName == "" {
+				ref.FileName = at.FileName
+			}
+		case *tg.DocumentAttributeVideo:
+			if at.W > 0 && at.H > 0 {
+				ref.Width = at.W
+				ref.Height = at.H
+			}
 		}
 	}
 	return ref

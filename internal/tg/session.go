@@ -29,6 +29,16 @@ func savedDCList(ctx context.Context, s session.Storage) dcs.List {
 	return dcs.List{Options: data.Config.DCOptions, Domains: dcs.Prod().Domains}
 }
 
+// savedHomeDC returns the primary DC id recorded in the session, or 0 if none.
+func savedHomeDC(ctx context.Context, s session.Storage) int {
+	loader := session.Loader{Storage: s}
+	data, err := loader.Load(ctx)
+	if err != nil {
+		return 0
+	}
+	return data.DC
+}
+
 type fileSession struct {
 	inner session.FileStorage
 }

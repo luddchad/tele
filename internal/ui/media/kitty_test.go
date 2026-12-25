@@ -247,6 +247,32 @@ func TestKittyStore_AFrameSeqCarriesThePicture(t *testing.T) {
 	require.Equal(t, img.At(120, 90), color.RGBAModel.Convert(got.At(120, 90)))
 }
 
+func TestEncodeAndWrapFramePayload_MatchesTransmitFrameSeqAndHandlesYCbCr(t *testing.T) {
+	img := sampleImage(120, 90)
+	payload, err := media.EncodeFramePayload(img, 30)
+	require.NoError(t, err)
+	wrapped := media.WrapFramePayload(11, payload, 30, 15)
+	direct, err := media.TransmitFrameSeq(11, img, 30, 15)
+	require.NoError(t, err)
+	require.Equal(t, direct, wrapped)
+
+	ycbcr := image.NewYCbCr(image.Rect(0, 0, 64, 48), image.YCbCrSubsampleRatio420)
+	for i := range ycbcr.Y {
+		ycbcr.Y[i] = byte((i * 7) % 256)
+	}
+	for i := range ycbcr.Cb {
+		ycbcr.Cb[i] = 128
+		ycbcr.Cr[i] = 128
+	}
+	yPayload, err := media.EncodeFramePayload(ycbcr, 16)
+	require.NoError(t, err)
+	data, err := base64.StdEncoding.DecodeString(yPayload)
+	require.NoError(t, err)
+	got, err := png.Decode(bytes.NewReader(data))
+	require.NoError(t, err)
+	require.Equal(t, ycbcr.Bounds(), got.Bounds())
+}
+
 func TestKittyRenderer_NilUntilTransmitted(t *testing.T) {
 	s := media.NewKittyStore()
 	r := media.NewKittyRenderer(s)

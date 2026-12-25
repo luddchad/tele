@@ -106,6 +106,8 @@ func DefaultKeyMap() KeyMap {
 			"up":     ActionUp,
 			"G":      ActionGoBottom,
 			"g g":    ActionGoTop,
+			"b":      ActionJumpPinned,
+			"B":      ActionShowPinned,
 			"ctrl+d": ActionScrollHalfDown,
 			"ctrl+u": ActionScrollHalfUp,
 			"ctrl+j": ActionDown,

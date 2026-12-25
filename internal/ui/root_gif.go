@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"image"
 	"os"
 	"time"
 
@@ -45,25 +46,29 @@ func (m *RootModel) updateGifLoadingSpinner() {
 	m.chat.SetGifLoading(loadingID, glyph)
 }
 
-// saveGifFileCmd saves a GIF's full MP4 into tmpDir and reports its path so it
-// can be decoded into frames. It mirrors openDocumentCmd but yields the path
-// instead of launching an external player.
-func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, tmpDir string) tea.Cmd {
+// saveGifFileCmd fetches a GIF's full MP4 into the persistent media cache
+// (deduplicated via singleflight) and reports its path for decoding.
+func saveGifFileCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, _ string) tea.Cmd {
 	return func() tea.Msg {
-		path, err := o.SaveMedia(ctx, chatID, msgID, domain.DocFull, tmpDir, "")
+		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
 		if err != nil {
 			return nil
 		}
-		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path}
+		return gifFileReadyMsg{docID: docID, msgID: msgID, path: path, cached: true}
 	}
 }
 
-// decodeGifCmd decodes a downloaded GIF file into frames sized to w×h px.
+// decodeGifCmd decodes a downloaded GIF temp file into frames sized to w×h px
+// and removes the temp file afterwards.
 func decodeGifCmd(ctx context.Context, docID int64, path string, w, h int) tea.Cmd {
+	return decodeGifFileCmd(ctx, docID, path, w, h, true)
+}
+
+func decodeGifFileCmd(ctx context.Context, docID int64, path string, w, h int, removeAfter bool) tea.Cmd {
 	return func() tea.Msg {
-		// Frames are held in memory after decoding, so the temp file is no longer
-		// needed; remove it regardless of success to avoid piling up on disk.
-		defer func() { _ = os.Remove(path) }()
+		if removeAfter {
+			defer func() { _ = os.Remove(path) }()
+		}
 		frames, err := vmedia.DecodeAllFrames(ctx, path, w, h, gifFPS, gifMaxFrames)
 		if err != nil || len(frames) == 0 {
 			return nil
@@ -94,6 +99,10 @@ func (m *RootModel) stopGifAnim() {
 	// A frame still on its way belongs to the GIF stopped: the next one to
 	// start must not wait for it.
 	m.gifInFlight = false
+	m.gifPayloads = nil
+	m.gifPayloadDocID = 0
+	m.gifPayloadCols = 0
+	m.gifPayloadRows = 0
 }
 
 // reconcileGifAnim is called whenever the selected message changes. It stops any
@@ -145,20 +154,36 @@ func (m RootModel) ensureGifAnimForSelection() (RootModel, tea.Cmd) {
 	return m.reconcileGifAnim()
 }
 
-// handleGifFileReady decodes a freshly downloaded GIF at the cached thumbnail's
-// pixel size, unless the selection has already moved on.
+// handleGifFileReady decodes a freshly fetched GIF at its display pixel size
+// (avoiding per-frame CPU scaling on playback), unless the selection has
+// already moved on.
 func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) {
 	if m.gifActiveID != msg.docID {
-		_ = os.Remove(msg.path) // selection moved on; drop the temp file
+		if !msg.cached {
+			_ = os.Remove(msg.path) // selection moved on; drop temp file
+		}
 		return m, nil
 	}
 	thumb, ok := m.imageCache.Get(msg.docID)
 	if !ok {
-		_ = os.Remove(msg.path)
+		if !msg.cached {
+			_ = os.Remove(msg.path)
+		}
 		return m, nil
 	}
 	b := thumb.Bounds()
-	return m, decodeGifCmd(m.ctx, msg.docID, msg.path, b.Dx(), b.Dy())
+	w, h := b.Dx(), b.Dy()
+	if m.chat != nil {
+		cols, rows := m.chat.MediaBoxForID(msg.docID, w, h)
+		if cw, ch := media.CellPx(); cw > 0 && ch > 0 && cols > 0 && rows > 0 {
+			tw := int(float64(cols)*cw + 0.5)
+			th := int(float64(rows)*ch + 0.5)
+			if tw > 0 && th > 0 && tw <= 640 && th <= 640 {
+				w, h = tw, th
+			}
+		}
+	}
+	return m, decodeGifFileCmd(m.ctx, msg.docID, msg.path, w, h, !msg.cached)
 }
 
 // handleGifFramesReady caches decoded frames and, if the gif is still the active
@@ -199,10 +224,36 @@ func (m RootModel) handleGifTick(msg gifTickMsg) (RootModel, tea.Cmd) {
 		return m, gifTickCmd(m.gifGen)
 	}
 	frame := frames[m.gifIdx]
+	frameIdx := m.gifIdx
 	m.gifInFlight = true
 	m.gifBehind = frame
-	transmit := m.transmitFrameBehindCmd(m.gifActiveID, frame)
+	transmit := m.transmitGifFrameBehindCmd(m.gifActiveID, frameIdx, frame)
 	return m, tea.Batch(transmit, gifTickCmd(m.gifGen))
+}
+
+func (m RootModel) transmitGifFrameBehindCmd(photoID int64, frameIdx int, img image.Image) tea.Cmd {
+	if m.imageMode != media.ModeKitty || img == nil {
+		return nil
+	}
+	id := m.kittyStore.BackIDFor(photoID)
+	b := img.Bounds()
+	cols, rows := m.chat.MediaBoxForID(photoID, b.Dx(), b.Dy())
+	if m.gifPayloadDocID == photoID && m.gifPayloadCols == cols && m.gifPayloadRows == rows &&
+		frameIdx >= 0 && frameIdx < len(m.gifPayloads) && m.gifPayloads[frameIdx] != "" {
+		payload := m.gifPayloads[frameIdx]
+		return func() tea.Msg {
+			seq := media.WrapFramePayload(id, payload, cols, rows)
+			return kittyEncodedMsg{photoID: photoID, id: id, cols: cols, rows: rows, seq: seq, behind: true, frameIdx: -1}
+		}
+	}
+	return func() tea.Msg {
+		payload, err := media.EncodeFramePayload(img, cols)
+		if err != nil {
+			return gifFrameFailedMsg{photoID: photoID}
+		}
+		seq := media.WrapFramePayload(id, payload, cols, rows)
+		return kittyEncodedMsg{photoID: photoID, id: id, cols: cols, rows: rows, seq: seq, behind: true, payload: payload, frameIdx: frameIdx}
+	}
 }
 
 // GifFileReadyForTest runs saveGifFileCmd and returns the resulting document id

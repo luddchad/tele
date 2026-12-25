@@ -263,6 +263,10 @@ func (o *ownerStub) SearchMessages(context.Context, project.SearchScope, string,
 	return project.SearchPage{}, o.err
 }
 
+func (o *ownerStub) PinnedMessages(context.Context, domain.HistoryKey) ([]domain.Message, error) {
+	return nil, o.err
+}
+
 func (o *ownerStub) Chat(_ context.Context, chatID int64) (project.ChatRow, bool, error) {
 	c, ok := o.state.Store().GetChat(chatID)
 	if !ok {
@@ -384,6 +388,18 @@ func (o *ownerStub) FetchStickerDocument(_ context.Context, _ int64) (string, er
 }
 
 func (o *ownerStub) FetchStickerDocumentThumb(_ context.Context, _ int64) (string, error) {
+	return "", nil
+}
+
+func (o *ownerStub) QueryInlineBot(_ context.Context, _ int64, _, _, _ string) (domain.InlineBotResults, error) {
+	return domain.InlineBotResults{}, nil
+}
+
+func (o *ownerStub) SendInlineBotResult(_ context.Context, _ int64, _ int64, _ string, _, _ int) error {
+	return nil
+}
+
+func (o *ownerStub) FetchInlineResultThumb(_ context.Context, _ int64, _ string) (string, error) {
 	return "", nil
 }
 

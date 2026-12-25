@@ -40,11 +40,7 @@ func (m RootModel) transmitPhotoUnder(photoID int64, img image.Image, behind boo
 	// encode failure the command returns nil — nothing is written and the image is
 	// never marked ready, so a later reconcile can retry instead of leaving a
 	// permanently blank cell that the store falsely reports as ready (#95).
-	encode := media.TransmitSeq
-	if behind {
-		// A frame of an animation is encoded for speed (#331).
-		encode = media.TransmitFrameSeq
-	}
+	encode := media.TransmitFrameSeq
 	return func() tea.Msg {
 		seq, err := encode(id, img, cols, rows)
 		if err != nil {

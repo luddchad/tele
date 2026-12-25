@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -81,7 +82,10 @@ func TestVideoStreamRefreshSharedWithDownloads(t *testing.T) {
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	for _, address := range []string{first.URL, second.URL} {
-		wg.Go(func() { require.Equal(t, bytes.Repeat([]byte{15}, 16), streamGet(t, address, "bytes=1966080-1966095")) })
+		wg.Go(func() {
+			ran := fmt.Sprintf("bytes=%d-%d", 15*videostream.ChunkSize, 15*videostream.ChunkSize+15)
+			require.Equal(t, bytes.Repeat([]byte{15}, 16), streamGet(t, address, ran))
+		})
 	}
 	wg.Wait()
 	_, _, _, refreshed := c.calls()

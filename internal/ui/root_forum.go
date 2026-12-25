@@ -131,6 +131,8 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	// (#62). Captured here while the current history still points at the old one.
 	draftFlush := m.flushCurrentDraftCmd()
 	m.currentChatID, m.currentTopicID = h.ChatID, h.TopicID
+	m.closeInlinePopup()
+	m.pinnedPicker = nil
 	m.stopGifAnim()
 	// Drop decoded GIF frames from the previous chat; they are large (up to
 	// gifMaxFrames RGBA images each) and otherwise accumulate for the whole
@@ -163,7 +165,8 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	m.chatDraft = ""
 	m.readMentionsOnReset = true
 	m.subscribeChat(h)
-	return m, draftFlush
+	pinnedCmd := m.fetchPinnedCmd(h)
+	return m, tea.Batch(draftFlush, pinnedCmd)
 }
 
 // openTopicMenu opens the menu over the topic row under the cursor. Everything

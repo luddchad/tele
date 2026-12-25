@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -256,7 +257,7 @@ func (f *mediaFetcher) attempt(ctx context.Context, ref mediaRef, file *os.File,
 	}
 	var dst io.Writer = file
 	if total := ref.size(); w.ref != "" && total > 0 && w.report != nil {
-		dst = &progressWriter{w: file, ref: w.ref, total: total, pct: -1, report: w.report}
+		dst = &progressWriter{w: file, wa: file, ref: w.ref, total: total, pct: -1, report: w.report}
 	}
 	return f.stream(ctx, ref, dst)
 }
@@ -276,22 +277,44 @@ func (r mediaRef) size() int64 {
 // frame per chunk would be traffic with no visible difference (#204).
 type progressWriter struct {
 	w      io.Writer
+	wa     io.WriterAt
 	ref    string
+	mu     sync.Mutex
 	done   int64
 	total  int64
 	pct    int64
 	report func(DownloadProgress)
 }
 
-func (p *progressWriter) Write(b []byte) (int, error) {
-	n, err := p.w.Write(b)
+func (p *progressWriter) advance(n int) {
+	if n <= 0 {
+		return
+	}
+	p.mu.Lock()
 	p.done += int64(n)
+	done := p.done
 	// Capped, so a file longer than announced reads as finished rather than
 	// past it.
-	if pct := min(p.done*100/p.total, 100); pct != p.pct {
+	pct := min(done*100/p.total, 100)
+	emit := pct != p.pct
+	if emit {
 		p.pct = pct
-		p.report(DownloadProgress{Ref: p.ref, Done: p.done, Total: p.total})
 	}
+	p.mu.Unlock()
+	if emit {
+		p.report(DownloadProgress{Ref: p.ref, Done: done, Total: p.total})
+	}
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.advance(n)
+	return n, err
+}
+
+func (p *progressWriter) WriteAt(b []byte, off int64) (int, error) {
+	n, err := p.wa.WriteAt(b, off)
+	p.advance(n)
 	return n, err
 }
 
@@ -435,6 +458,100 @@ func (f *mediaFetcher) FetchStickerDocumentThumb(ctx context.Context, doc domain
 		return "", err
 	}
 	return path.(string), nil
+}
+
+const maxInlineThumbBytes = 2 << 20 // 2 MiB
+
+func newInlineThumbHTTPClient() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.MaxIdleConns = 64
+	tr.MaxIdleConnsPerHost = 16
+	tr.MaxConnsPerHost = 16
+	tr.IdleConnTimeout = 60 * time.Second
+	return &http.Client{Timeout: 5 * time.Second, Transport: tr}
+}
+
+var inlineThumbHTTPClient = newInlineThumbHTTPClient()
+
+// FetchInlineThumb downloads an inline bot result's thumbnail (Telegram doc,
+// Telegram photo, or HTTP/HTTPS web image) into the cache and returns its path.
+func (f *mediaFetcher) FetchInlineThumb(ctx context.Context, key string, ref internaltg.InlineThumbRef) (string, error) {
+	if f.cache == nil {
+		return "", &telerr.Error{Kind: telerr.Internal, Op: "fetch inline thumb", Detail: "no media cache"}
+	}
+	if p, ok := f.cache.Path(key); ok {
+		return p, nil
+	}
+	path, err, _ := f.inflight.Do(key, func() (any, error) {
+		if p, ok := f.cache.Path(key); ok {
+			return p, nil
+		}
+		return f.cache.Put(key, func(file *os.File) error {
+			switch {
+			case len(ref.CachedBytes) > 0:
+				_, err := file.Write(ref.CachedBytes)
+				return err
+			case ref.Doc != nil:
+				if ref.Doc.ThumbSize != "" {
+					return f.client.DownloadDocumentThumbToFile(ctx, *ref.Doc, file)
+				}
+				switch strings.ToLower(strings.TrimSpace(ref.Doc.MimeType)) {
+				case "image/webp", "image/jpeg", "image/jpg", "image/png":
+					return f.client.DownloadDocumentToFile(ctx, *ref.Doc, file)
+				}
+				return &telerr.Error{Kind: telerr.NotFound, Op: "fetch inline thumb", Detail: "document has no preview"}
+			case ref.Photo != nil:
+				return f.client.DownloadPhotoToFile(ctx, *ref.Photo, file)
+			case ref.WebURL != "":
+				return downloadWebThumb(ctx, ref.WebURL, file)
+			default:
+				return &telerr.Error{Kind: telerr.NotFound, Op: "fetch inline thumb", Detail: "no thumbnail reference"}
+			}
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return path.(string), nil
+}
+
+func downloadWebThumb(ctx context.Context, rawURL string, dst io.Writer) error {
+	low := strings.ToLower(strings.TrimSpace(rawURL))
+	if !strings.HasPrefix(low, "https://") && !strings.HasPrefix(low, "http://") {
+		return &telerr.Error{Kind: telerr.NotFound, Op: "fetch inline thumb", Detail: "unsupported url scheme"}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("Accept", "image/*,*/*;q=0.8")
+	resp, err := inlineThumbHTTPClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("inline thumb HTTP %d", resp.StatusCode)
+	}
+	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	if ct != "" && !strings.HasPrefix(ct, "image/") && !hasImageExtension(low) {
+		return fmt.Errorf("inline thumb unexpected content-type %q", ct)
+	}
+	_, err = io.Copy(dst, io.LimitReader(resp.Body, maxInlineThumbBytes))
+	return err
+}
+
+func hasImageExtension(lowURL string) bool {
+	if i := strings.IndexAny(lowURL, "?#"); i >= 0 {
+		lowURL = lowURL[:i]
+	}
+	for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp", ".gif"} {
+		if strings.HasSuffix(lowURL, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 func (f *mediaFetcher) key(chatID int64, msgID int, slot domain.MediaSlot) (string, error) {

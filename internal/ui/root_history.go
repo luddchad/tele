@@ -88,6 +88,17 @@ func (m RootModel) updateNetworkMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if msg.behind && msg.photoID == m.gifActiveID && msg.payload != "" && msg.frameIdx >= 0 {
+			if m.gifPayloadDocID != msg.photoID || m.gifPayloadCols != msg.cols || m.gifPayloadRows != msg.rows {
+				m.gifPayloads = make([]string, len(m.gifFrames[msg.photoID]))
+				m.gifPayloadDocID = msg.photoID
+				m.gifPayloadCols = msg.cols
+				m.gifPayloadRows = msg.rows
+			}
+			if msg.frameIdx < len(m.gifPayloads) {
+				m.gifPayloads[msg.frameIdx] = msg.payload
+			}
+		}
 		seq := msg.seq
 		done := kittyTransmittedMsg{photoID: msg.photoID, cols: msg.cols, behind: msg.behind}
 		return m, tea.Sequence(
