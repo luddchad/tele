@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"reflect"
@@ -334,6 +335,33 @@ func TestInlineBotGallery_KittyWaitsForTransmitAndSequencesDelete(t *testing.T) 
 		}
 	}
 	assert.Equal(t, "901:g1", m.inlineTransmitted[0])
+}
+
+func TestHandleInlineThumbReady_CapsMemoryCache(t *testing.T) {
+	base := newOwnerStub(store.NewMemory())
+	owner := &inlineOwnerStub{ownerStub: base}
+	m := newInlineRoot(t, owner).WithImageMode(media.ModeKitty)
+	m.inlinePopup = components.NewInlinePopup("gif", "cat")
+	m.inlinePopup.SetResults(domain.InlineBotResults{
+		QueryID:     950,
+		BotUsername: "gif",
+		Gallery:     true,
+		Results: []domain.InlineBotResult{
+			{ID: "keep0", Type: "gif", HasThumb: true},
+		},
+	})
+	m.inlineThumbs = make(map[string]image.Image)
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	m.inlineThumbs["950:keep0"] = img
+	for i := 0; i < inlineThumbMemCap+10; i++ {
+		m, _ = m.handleInlineThumbReady(inlineThumbReadyMsg{
+			queryID:  950,
+			resultID: fmt.Sprintf("old-%d", i),
+			img:      img,
+		})
+	}
+	assert.LessOrEqual(t, len(m.inlineThumbs), inlineThumbMemCap)
+	assert.NotNil(t, m.inlineThumbs["950:keep0"], "visible page thumb must be preserved")
 }
 
 func unpackBatch(cmd tea.Cmd) []tea.Msg {

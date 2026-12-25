@@ -131,7 +131,7 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	// (#62). Captured here while the current history still points at the old one.
 	draftFlush := m.flushCurrentDraftCmd()
 	m.currentChatID, m.currentTopicID = h.ChatID, h.TopicID
-	m.closeInlinePopup()
+	inlineClear := m.closeInlinePopup()
 	m.pinnedPicker = nil
 	m.pollModal = nil
 	m.chatInfo = nil
@@ -141,6 +141,7 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	// gifMaxFrames RGBA images each) and otherwise accumulate for the whole
 	// session. They re-decode on demand if a GIF is selected again.
 	clear(m.gifFrames)
+	m.gifFramesOrder = nil
 	m.chatList.SetActiveByID(h.ChatID)
 	if m.owner != nil {
 		m.owner.SetFocus(h)
@@ -169,7 +170,7 @@ func (m RootModel) openHistory(h domain.HistoryKey, title string) (RootModel, te
 	m.readMentionsOnReset = true
 	m.subscribeChat(h)
 	pinnedCmd := m.fetchPinnedCmd(h)
-	return m, tea.Batch(draftFlush, pinnedCmd)
+	return m, tea.Batch(draftFlush, pinnedCmd, inlineClear)
 }
 
 // openTopicMenu opens the menu over the topic row under the cursor. Everything

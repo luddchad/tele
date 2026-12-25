@@ -18,6 +18,7 @@ import (
 const (
 	inlineDebounceDelay       = 150 * time.Millisecond
 	inlineGridKeyBase   int64 = -2100
+	inlineThumbMemCap         = 48
 )
 
 func inlineGridKey(cell int) int64 { return inlineGridKeyBase - int64(cell) }
@@ -134,6 +135,7 @@ func (m *RootModel) closeInlinePopup() tea.Cmd {
 	}
 	m.inlineThumbs = nil
 	m.inlineThumbFetching = nil
+	m.inlineTransmitted = nil
 	return nil
 }
 
@@ -475,6 +477,7 @@ func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, t
 		m.inlineThumbs = make(map[string]image.Image)
 	}
 	m.inlineThumbs[key] = msg.img
+	m.pruneInlineThumbs(key)
 	if m.imageMode != media.ModeKitty {
 		return m, nil
 	}
@@ -492,6 +495,40 @@ func (m RootModel) handleInlineThumbReady(msg inlineThumbReadyMsg) (RootModel, t
 		return m, nil
 	}
 	return m, m.encodeInlineCellCmd(0, msg.queryID, msg.resultID, msg.img, components.InlinePreviewCols, components.InlinePreviewRows)
+}
+
+func (m *RootModel) pruneInlineThumbs(keepKey string) {
+	if len(m.inlineThumbs) <= inlineThumbMemCap {
+		return
+	}
+	keep := map[string]struct{}{keepKey: {}}
+	if m.inlinePopup != nil {
+		qid := m.inlinePopup.QueryID()
+		if m.inlinePopup.IsGallery() {
+			start, end := m.inlinePopup.VisibleRange()
+			limit := end
+			if pageSize := end - start; pageSize > 0 {
+				limit = end + pageSize
+			}
+			for idx := start; idx < limit; idx++ {
+				res, ok := m.inlinePopup.Result(idx)
+				if !ok {
+					break
+				}
+				keep[inlineThumbCacheKey(qid, res.ID)] = struct{}{}
+			}
+		} else if cur, ok := m.inlinePopup.Selected(); ok {
+			keep[inlineThumbCacheKey(qid, cur.ID)] = struct{}{}
+		}
+	}
+	for k := range m.inlineThumbs {
+		if len(m.inlineThumbs) <= inlineThumbMemCap {
+			break
+		}
+		if _, ok := keep[k]; !ok {
+			delete(m.inlineThumbs, k)
+		}
+	}
 }
 
 func (m RootModel) inlineGalleryCellLines(cell, idx int, r domain.InlineBotResult, selected bool) []string {

@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"strconv"
+	"sync"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -88,8 +89,34 @@ func gifPosterSize(docW, docH int) (int, int) {
 	return w, h
 }
 
+var (
+	gifPosterSem      = make(chan struct{}, 2)
+	gifPosterMu       sync.Mutex
+	gifPosterInFlight = make(map[int64]struct{})
+)
+
 func fetchGifPosterCmd(ctx context.Context, o Owner, chatID int64, msgID int, docID int64, docW, docH int) tea.Cmd {
 	return func() tea.Msg {
+		gifPosterMu.Lock()
+		if _, busy := gifPosterInFlight[docID]; busy {
+			gifPosterMu.Unlock()
+			return nil
+		}
+		gifPosterInFlight[docID] = struct{}{}
+		gifPosterMu.Unlock()
+		defer func() {
+			gifPosterMu.Lock()
+			delete(gifPosterInFlight, docID)
+			gifPosterMu.Unlock()
+		}()
+
+		select {
+		case gifPosterSem <- struct{}{}:
+		case <-ctx.Done():
+			return nil
+		}
+		defer func() { <-gifPosterSem }()
+
 		path, err := o.FetchMedia(ctx, chatID, msgID, domain.DocFull)
 		if err != nil {
 			return nil

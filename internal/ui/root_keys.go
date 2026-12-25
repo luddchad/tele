@@ -473,6 +473,11 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if action == keys.ActionNormal && m.focus == FocusChat {
 		// Persist the draft of the chat being closed before tearing it down (#62).
 		draftFlush := m.flushCurrentDraftCmd()
+		inlineClear := m.closeInlinePopup()
+		m.stopGifAnim()
+		clear(m.gifFrames)
+		m.gifFramesOrder = nil
+		m.requestKittyReset()
 		m.chat.ClearPendingAction()
 		m.chat.Close()
 		m.chat.SetMessages(nil)
@@ -497,7 +502,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.chatSub = 0
 		}
 		result, cmd := m.focusPane(FocusChatList)
-		return result, tea.Batch(draftFlush, cmd)
+		return result, tea.Batch(draftFlush, inlineClear, cmd)
 	}
 
 	// ActionOpenInViewer (o) opens the message's content. A message can hold

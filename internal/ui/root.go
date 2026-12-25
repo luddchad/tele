@@ -196,6 +196,7 @@ type RootModel struct {
 	avatars *avatarStore
 	// gifFrames caches decoded frames per document id for inline GIF looping.
 	gifFrames      map[int64][]image.Image
+	gifFramesOrder []int64
 	gifActiveID    int64 // document id currently animating (0 = none)
 	gifIdx         int   // current frame index of the active animation
 	gifGen         int   // bumped on every (re)start/stop to invalidate stale ticks

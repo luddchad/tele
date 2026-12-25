@@ -155,12 +155,16 @@ func DecodeStickerFrames(ctx context.Context, path string, w, h, fps, maxFrames 
 
 func decodeFramesWithInputArgs(ctx context.Context, inputArgs []string, path string, w, h, fps, maxFrames int) ([]image.Image, error) {
 	cctx, cancel := context.WithCancel(ctx)
+	threads := "0"
+	if maxFrames == 1 {
+		threads = "1"
+	}
 	args := append(playbackInput(path),
 		"-nostdin",
 		"-loglevel", "error",
 		"-probesize", "524288",
 		"-analyzeduration", "500000",
-		"-threads", "0",
+		"-threads", threads,
 	)
 	args = append(args, inputArgs...)
 	args = append(args,

@@ -21,6 +21,37 @@ var gifFrameInterval = time.Second / gifFPS
 // gifMaxFrames bounds decode memory for a single looping GIF.
 const gifMaxFrames = 300
 
+// gifFramesCacheCap bounds how many decoded GIF frame sets stay in memory
+// within a single chat session.
+const gifFramesCacheCap = 4
+
+func (m *RootModel) touchGifFramesOrder(docID int64) {
+	m.gifFramesOrder = touchID(m.gifFramesOrder, docID)
+}
+
+func (m *RootModel) cacheGifFrames(docID int64, frames []image.Image) {
+	if m.gifFrames == nil {
+		m.gifFrames = make(map[int64][]image.Image)
+	}
+	m.gifFrames[docID] = frames
+	m.touchGifFramesOrder(docID)
+	for len(m.gifFrames) > gifFramesCacheCap {
+		evicted := false
+		for i, id := range m.gifFramesOrder {
+			if id == docID || id == m.gifActiveID {
+				continue
+			}
+			delete(m.gifFrames, id)
+			m.gifFramesOrder = append(m.gifFramesOrder[:i], m.gifFramesOrder[i+1:]...)
+			evicted = true
+			break
+		}
+		if !evicted {
+			break
+		}
+	}
+}
+
 // gifSpinnerFrames is the braille spinner shown in a GIF badge while it downloads
 // and decodes.
 var gifSpinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -150,6 +181,7 @@ func (m RootModel) reconcileGifAnim() (RootModel, tea.Cmd) {
 
 	// Already decoded: start looping immediately.
 	if frames, ok := m.gifFrames[ref.ID]; ok && len(frames) > 0 {
+		m.touchGifFramesOrder(ref.ID)
 		m.gifActiveID = ref.ID
 		m.gifIdx = 0
 		m.gifGen++
@@ -211,7 +243,7 @@ func (m RootModel) handleGifFileReady(msg gifFileReadyMsg) (RootModel, tea.Cmd) 
 // handleGifFramesReady caches decoded frames and, if the gif is still the active
 // selection, starts the loop.
 func (m RootModel) handleGifFramesReady(msg gifFramesReadyMsg) (RootModel, tea.Cmd) {
-	m.gifFrames[msg.docID] = msg.frames
+	m.cacheGifFrames(msg.docID, msg.frames)
 	if len(msg.frames) > 0 && !m.imageCache.Contains(msg.docID) && m.chat != nil {
 		m.chat.SetImage(msg.docID, msg.frames[0])
 	}

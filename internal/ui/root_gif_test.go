@@ -7,10 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	vmedia "github.com/sorokin-vladimir/tele/internal/media"
 	"github.com/sorokin-vladimir/tele/internal/store"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
+	"github.com/sorokin-vladimir/tele/internal/ui/keys"
 	"github.com/sorokin-vladimir/tele/internal/ui/media"
 	"github.com/sorokin-vladimir/tele/internal/ui/screens"
 	"github.com/stretchr/testify/assert"
@@ -147,4 +149,40 @@ func TestGIFWithoutThumb_KittyPreviewAndPosterFetch(t *testing.T) {
 	runCmdTree(cmd)
 	require.NotEmpty(t, o.fetched)
 	assert.Equal(t, domain.DocFull, o.fetched[0].slot)
+}
+
+func TestCloseChat_StopsGifAnimAndClearsFrames(t *testing.T) {
+	m := newRootInternal(store.NewMemory(), 50).WithKeyMap(keys.DefaultKeyMap()).WithScreen(ScreenMain)
+	m.focus = FocusChat
+	m.vimState.Mode = keys.ModeNormal
+	m.currentChatID = 1
+	m.gifFrames[77] = []image.Image{solidFrame(4, 4), solidFrame(4, 4)}
+	m.gifFramesOrder = []int64{77}
+	m.gifActiveID = 77
+	m.gifGen = 3
+
+	nm, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	rm := nm.(RootModel)
+	assert.Equal(t, int64(0), rm.gifActiveID, "closing chat must stop active GIF animation")
+	assert.Empty(t, rm.gifFrames, "closing chat must clear decoded GIF frames")
+	assert.Empty(t, rm.gifFramesOrder)
+	assert.Greater(t, rm.gifGen, 3, "closing chat must invalidate in-flight GIF ticks")
+
+	_, tickCmd := rm.handleGifTick(gifTickMsg{gen: 3})
+	assert.Nil(t, tickCmd, "stale tick after closing chat must not re-arm")
+}
+
+func TestHandleGifFramesReady_EvictsBeyondCap(t *testing.T) {
+	m := NewRootModel(false)
+	m.imageMode = media.ModeKitty
+	for id := int64(1); id <= int64(gifFramesCacheCap+2); id++ {
+		m, _ = m.handleGifFramesReady(gifFramesReadyMsg{
+			docID:  id,
+			frames: []image.Image{solidFrame(4, 4)},
+		})
+	}
+	assert.Len(t, m.gifFrames, gifFramesCacheCap)
+	assert.NotContains(t, m.gifFrames, int64(1))
+	assert.NotContains(t, m.gifFrames, int64(2))
+	assert.Contains(t, m.gifFrames, int64(gifFramesCacheCap+2))
 }
