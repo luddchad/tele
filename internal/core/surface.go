@@ -113,6 +113,9 @@ type Surface interface {
 	UnreadMentions(ctx context.Context, h domain.HistoryKey) ([]int, error)
 	FolderFilters(ctx context.Context) ([]domain.FolderFilter, error)
 	GetParticipants(ctx context.Context, chatID int64) ([]domain.ChatMember, error)
+	// GetEmojiKeywords returns Telegram's official emoji keyword dictionary for
+	// langCode, served from local cache when fresh.
+	GetEmojiKeywords(ctx context.Context, langCode string) ([]domain.EmojiKeyword, error)
 	// GetChatInfo fetches metadata for a group, supergroup, or channel.
 	GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error)
 	// KnownUser answers from what the owner already holds, without asking

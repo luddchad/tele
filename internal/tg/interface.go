@@ -82,6 +82,9 @@ type Client interface {
 	SendMessage(ctx context.Context, peer domain.Peer, text string, replyToMsgID, topicID int, entities []domain.MessageEntity, randomID int64) (domain.Message, error)
 	// GetParticipants returns mention candidates for a group/channel peer.
 	GetParticipants(ctx context.Context, peer domain.Peer) ([]domain.ChatMember, error)
+	// GetEmojiKeywords fetches Telegram's official emoji keyword dictionary
+	// (full list when fromVersion <= 0, incremental diff otherwise).
+	GetEmojiKeywords(ctx context.Context, langCode string, fromVersion int) (domain.EmojiKeywordsDelta, error)
 	// GetChatInfo fetches metadata (description, counts, invite link, members)
 	// for a group, supergroup, or channel.
 	GetChatInfo(ctx context.Context, peer domain.Peer) (domain.ChatInfo, error)

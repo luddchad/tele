@@ -234,6 +234,96 @@ func (c *Composer) MentionQuery() (string, bool) {
 	return string(before[at+1:]), true
 }
 
+func isEmojiQueryRune(r rune) bool {
+	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') ||
+		r == '_' || r == '-' || r == '+'
+}
+
+func isEmojiBoundary(r rune) bool {
+	return r == ' ' || r == '\t' || r == '(' || r == '[' || r == '"' || r == '\''
+}
+
+func emojiColonStart(before []rune) int {
+	for i := len(before) - 1; i >= 0; i-- {
+		r := before[i]
+		if r == ':' {
+			if i == 0 || isEmojiBoundary(before[i-1]) {
+				return i
+			}
+			return -1
+		}
+		if !isEmojiQueryRune(r) {
+			return -1
+		}
+	}
+	return -1
+}
+
+// EmojiQuery returns the active :shortcode query immediately left of the cursor
+// (without the leading colon) when at least 2 shortcode characters follow ':'.
+func (c *Composer) EmojiQuery() (string, bool) {
+	before := c.currentRowBeforeCursor()
+	colon := emojiColonStart(before)
+	if colon < 0 {
+		return "", false
+	}
+	q := string(before[colon+1:])
+	if len(q) < 2 {
+		return "", false
+	}
+	return q, true
+}
+
+// ClosedEmojiShortcode reports whether the cursor sits right after a completed
+// :shortcode: token (at least 2 inner characters) and returns the inner query.
+func (c *Composer) ClosedEmojiShortcode() (string, bool) {
+	before := c.currentRowBeforeCursor()
+	if len(before) < 4 || before[len(before)-1] != ':' {
+		return "", false
+	}
+	inner := before[:len(before)-1]
+	colon := emojiColonStart(inner)
+	if colon < 0 {
+		return "", false
+	}
+	q := string(inner[colon+1:])
+	if len(q) < 2 {
+		return "", false
+	}
+	return q, true
+}
+
+// ApplyEmoji replaces the active :query (or closed :query:) immediately left of
+// the cursor with emoji, preserving surrounding text and placing the cursor
+// immediately after the inserted emoji.
+func (c *Composer) ApplyEmoji(emoji string) {
+	before := c.currentRowBeforeCursor()
+	search := before
+	if len(before) >= 4 && before[len(before)-1] == ':' {
+		if idx := emojiColonStart(before[:len(before)-1]); idx >= 0 && len(before)-1-(idx+1) >= 2 {
+			search = before[:len(before)-1]
+		}
+	}
+	colon := emojiColonStart(search)
+	if colon < 0 {
+		return
+	}
+	lines := strings.Split(c.ta.Value(), "\n")
+	row := c.ta.Line()
+	if row < 0 || row >= len(lines) {
+		return
+	}
+	rs := []rune(lines[row])
+	col := c.ta.Column()
+	if col > len(rs) {
+		col = len(rs)
+	}
+	newRow := string(rs[:colon]) + emoji + string(rs[col:])
+	lines[row] = newRow
+	c.ta.SetValue(strings.Join(lines, "\n"))
+	c.setCursor(row, colon+len([]rune(emoji)))
+}
+
 // InlineBotQuery reports whether the composer holds an inline bot invocation
 // ("@botname <query>" or "@botname "). Telegram requires a 3-32 char ASCII
 // username starting with a letter or digit followed immediately by a space.

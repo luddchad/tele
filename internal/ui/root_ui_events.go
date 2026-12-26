@@ -311,7 +311,7 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 			newPane, cmd := m.chat.Update(msg)
 			m.chat = newPane.(*screens.ChatModel)
 			if m.vimState.Mode == keys.ModeInsert {
-				return m, tea.Batch(cmd, m.syncInlinePopup(), m.syncMentionPopup())
+				return m, tea.Batch(cmd, m.syncInlinePopup(), m.syncMentionPopup(), m.syncEmojiPopup())
 			}
 			return m, cmd
 		}

@@ -296,6 +296,11 @@ func (o *ownerStub) GetParticipants(_ context.Context, chatID int64) ([]domain.C
 	return o.participants, o.err
 }
 
+func (o *ownerStub) GetEmojiKeywords(_ context.Context, _ string) ([]domain.EmojiKeyword, error) {
+	o.calls = append(o.calls, cmdCall{name: "GetEmojiKeywords"})
+	return nil, o.err
+}
+
 func (o *ownerStub) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo, error) {
 	o.calls = append(o.calls, cmdCall{name: "GetChatInfo", chatID: chatID})
 	if o.err != nil {

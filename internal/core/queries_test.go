@@ -28,6 +28,13 @@ func (s *stubClient) GetParticipants(_ context.Context, _ domain.Peer) ([]domain
 	return []domain.ChatMember{{UserID: 7, Username: "ada", AccessHash: 33}}, nil
 }
 
+func (s *stubClient) GetEmojiKeywords(_ context.Context, langCode string, fromVersion int) (domain.EmojiKeywordsDelta, error) {
+	if s.err != nil {
+		return domain.EmojiKeywordsDelta{}, s.err
+	}
+	return domain.EmojiKeywordsDelta{LangCode: langCode, FromVersion: fromVersion}, nil
+}
+
 func TestSearchContacts_ReturnsWhatTelegramFound(t *testing.T) {
 	c := &stubClient{}
 	o, _ := newCmdOwner(t, c)

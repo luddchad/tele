@@ -236,6 +236,10 @@ func (r *recorder) GetParticipants(_ context.Context, chatID int64) ([]domain.Ch
 	err := r.took("GetParticipants", chatID)
 	return result[[]domain.ChatMember](r, "GetParticipants", 0), err
 }
+func (r *recorder) GetEmojiKeywords(_ context.Context, langCode string) ([]domain.EmojiKeyword, error) {
+	err := r.took("GetEmojiKeywords", langCode)
+	return result[[]domain.EmojiKeyword](r, "GetEmojiKeywords", 0), err
+}
 func (r *recorder) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo, error) {
 	err := r.took("GetChatInfo", chatID)
 	return result[domain.ChatInfo](r, "GetChatInfo", 0), err

@@ -132,6 +132,11 @@ type Owner struct {
 	inlineBots   *inlineBotCache
 	inlineThumbs *inlineThumbCache
 
+	// emojiCache holds cached Telegram emoji keyword packs by language code.
+	emojiMu      sync.Mutex
+	emojiFetchMu sync.Mutex
+	emojiCache   map[string]domain.EmojiKeywordsPack
+
 	// outbox is the durable send queue. Sends are handed to it and drained by
 	// one worker; nothing about a send lives in a client's memory (#193).
 	outbox *outbox.Store

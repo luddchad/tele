@@ -240,6 +240,10 @@ func (a *Attachment) GetParticipants(ctx context.Context, chatID int64) ([]domai
 	return ask[[]domain.ChatMember](a, ctx, "GetParticipants", chatID)
 }
 
+func (a *Attachment) GetEmojiKeywords(ctx context.Context, langCode string) ([]domain.EmojiKeyword, error) {
+	return ask[[]domain.EmojiKeyword](a, ctx, "GetEmojiKeywords", langCode)
+}
+
 func (a *Attachment) GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error) {
 	return ask[domain.ChatInfo](a, ctx, "GetChatInfo", chatID)
 }

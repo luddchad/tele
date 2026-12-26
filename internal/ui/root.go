@@ -254,6 +254,11 @@ type RootModel struct {
 	mentionPopup        *components.MentionPopup
 	mentionMembers      map[int64][]domain.ChatMember
 	mentionMembersOrder []int64
+	emojiPopup          *components.EmojiPopup
+	emojiKeywords       []domain.EmojiKeyword
+	emojiLoaded         bool
+	emojiLoading        bool
+	emojiDismissed      string
 	inlinePopup         *components.InlinePopup
 	inlineKnownBots     map[string]bool
 	inlineQuerySeq      int
@@ -552,6 +557,7 @@ func (m RootModel) ChatMenuOpen() bool           { return m.chatMenu != nil }
 func (m RootModel) ReactionPickerOpen() bool     { return m.reactionPicker != nil }
 func (m RootModel) StickerPickerOpen() bool      { return m.stickerPicker != nil }
 func (m RootModel) MentionPopupOpen() bool       { return m.mentionPopup != nil }
+func (m RootModel) EmojiPopupOpen() bool         { return m.emojiPopup != nil }
 func (m RootModel) OpenPickerOpen() bool         { return m.openPicker != nil }
 func (m RootModel) FilePickerOpen() bool         { return m.filePicker != nil }
 func (m RootModel) ProfileOpen() bool            { return m.profile != nil }
@@ -741,6 +747,12 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleCloseMentionPopup()
 	case participantsLoadedMsg:
 		return m.handleParticipantsLoaded(msg)
+	case components.EmojiSelectedMsg:
+		return m.handleEmojiSelected(msg)
+	case components.CloseEmojiPopupMsg:
+		return m.handleCloseEmojiPopup()
+	case emojiKeywordsLoadedMsg:
+		return m.handleEmojiKeywordsLoaded(msg)
 	case inlineDebounceMsg:
 		return m.handleInlineDebounce(msg)
 	case inlineResultsLoadedMsg:

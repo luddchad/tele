@@ -480,6 +480,17 @@ func (m *ChatModel) ComposerMentionQuery() (string, bool) { return m.composer.Me
 // ApplyComposerMention inserts the chosen member as a mention in the composer.
 func (m *ChatModel) ApplyComposerMention(member domain.ChatMember) { m.composer.ApplyMention(member) }
 
+// ComposerEmojiQuery reports the active :shortcode query left of the cursor.
+func (m *ChatModel) ComposerEmojiQuery() (string, bool) { return m.composer.EmojiQuery() }
+
+// ComposerClosedEmojiShortcode reports a completed :shortcode: token left of the cursor.
+func (m *ChatModel) ComposerClosedEmojiShortcode() (string, bool) {
+	return m.composer.ClosedEmojiShortcode()
+}
+
+// ApplyComposerEmoji replaces the active :shortcode token with emoji.
+func (m *ChatModel) ApplyComposerEmoji(emoji string) { m.composer.ApplyEmoji(emoji) }
+
 // ComposerInlineBotQuery reports whether the composer holds an inline bot
 // query ("@botname <query>").
 func (m *ChatModel) ComposerInlineBotQuery() (string, string, bool) {

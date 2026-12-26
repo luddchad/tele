@@ -96,6 +96,10 @@ CREATE TABLE IF NOT EXISTS addresses (
 	peer_type   INTEGER NOT NULL,
 	access_hash INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS emoji_keywords (
+	lang_code TEXT PRIMARY KEY,
+	data      TEXT NOT NULL DEFAULT '{}'
+);
 `
 
 // MaxMessagesPerChat bounds how many recent messages are kept in memory per

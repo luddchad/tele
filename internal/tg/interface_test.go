@@ -98,6 +98,10 @@ func (m *mockClient) GetParticipants(_ context.Context, _ domain.Peer) ([]domain
 	return nil, nil
 }
 
+func (m *mockClient) GetEmojiKeywords(_ context.Context, _ string, _ int) (domain.EmojiKeywordsDelta, error) {
+	return domain.EmojiKeywordsDelta{}, nil
+}
+
 func (m *mockClient) GetChatInfo(_ context.Context, peer domain.Peer) (domain.ChatInfo, error) {
 	return domain.ChatInfo{ChatID: peer.ID, PeerType: peer.Type}, nil
 }

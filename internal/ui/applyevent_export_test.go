@@ -76,8 +76,10 @@ type testOwner struct {
 	lastSendCtx context.Context
 	// searchResult and participants are what the queries answer with;
 	// lastSearchQuery records what was asked.
-	searchResult    []project.ChatRow
-	participants    []domain.ChatMember
+	searchResult       []project.ChatRow
+	participants       []domain.ChatMember
+	emojiKeywords      []domain.EmojiKeyword
+	emojiKeywordCalls  int
 	lastSearchQuery string
 	// messageSearches records the message searches asked, with the context
 	// each was asked under; foundPage and foundErr are the answer (#349).
@@ -303,6 +305,11 @@ func (o *testOwner) FolderFilters(_ context.Context) ([]domain.FolderFilter, err
 
 func (o *testOwner) GetParticipants(_ context.Context, _ int64) ([]domain.ChatMember, error) {
 	return o.participants, o.cmdErr
+}
+
+func (o *testOwner) GetEmojiKeywords(_ context.Context, _ string) ([]domain.EmojiKeyword, error) {
+	o.emojiKeywordCalls++
+	return o.emojiKeywords, o.cmdErr
 }
 
 func (o *testOwner) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo, error) {

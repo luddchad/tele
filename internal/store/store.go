@@ -169,6 +169,8 @@ type Store interface {
 	ApplyIncomingTopic(msg domain.Message) (h domain.HistoryKey, known bool)
 	FolderFilters() []domain.FolderFilter
 	SetFolderFilters(filters []domain.FolderFilter)
+	EmojiKeywords(langCode string) (domain.EmojiKeywordsPack, bool)
+	SetEmojiKeywords(pack domain.EmojiKeywordsPack)
 	// Address returns how to reach a chat the account holds no dialog for: a
 	// person found by search, or one whose profile was opened from a group.
 	// A chat with a dialog is addressed by its own row, which wins over this.

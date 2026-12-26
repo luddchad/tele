@@ -321,6 +321,14 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+		if m.emojiPopup != nil {
+			switch keys.NormalizeKey(keyStr) {
+			case "up", "down", "ctrl+j", "ctrl+k", "enter", "tab", "esc":
+				newPopup, cmd := m.emojiPopup.Update(msg)
+				m.emojiPopup = newPopup
+				return m, cmd
+			}
+		}
 		// Normalize so the toggle fires on the same physical key under non-Latin
 		// layouts (e.g. Russian ЙЦУКЕН), like the other bindings.
 		if keys.NormalizeKey(keyStr) == "ctrl+t" && len(m.pendingAttachments) > 0 {
@@ -329,6 +337,8 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if keyStr == "esc" {
 			// esc only leaves insert mode; a staged attachment is kept (drop it
 			// explicitly with the cancel key in normal mode).
+			m.emojiPopup = nil
+			m.emojiDismissed = ""
 			m.vimState.Mode = keys.ModeNormal
 			m.statusBar.SetMode(keys.ModeNormal)
 			newPane, cmd := m.chat.Update(keys.ActionMsg{Action: keys.ActionNormal})
@@ -345,7 +355,8 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.chat = newPane.(*screens.ChatModel)
 		inlineCmd := m.syncInlinePopup()
 		mentionCmd := m.syncMentionPopup()
-		return m, tea.Batch(cmd, inlineCmd, mentionCmd, m.markReadCmd())
+		emojiCmd := m.syncEmojiPopup()
+		return m, tea.Batch(cmd, inlineCmd, mentionCmd, emojiCmd, m.markReadCmd())
 	}
 
 	if m.vimState.Mode == keys.ModeVisual && m.isModifiedQuit(msg) {

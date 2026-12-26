@@ -524,6 +524,10 @@ func (a *Attachment) GetParticipants(ctx context.Context, chatID int64) ([]domai
 	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.ChatMember, error) { return s.GetParticipants(ctx, chatID) })
 }
 
+func (a *Attachment) GetEmojiKeywords(ctx context.Context, langCode string) ([]domain.EmojiKeyword, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.EmojiKeyword, error) { return s.GetEmojiKeywords(ctx, langCode) })
+}
+
 func (a *Attachment) GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error) {
 	return call(a, ctx, func(ctx context.Context, s *seat) (domain.ChatInfo, error) { return s.GetChatInfo(ctx, chatID) })
 }

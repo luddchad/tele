@@ -170,6 +170,9 @@ func (m RootModel) View() tea.View {
 		if m.mentionPopup != nil {
 			content = m.overlayAboveComposer(content, m.mentionPopup.View(), chatPanelLeft)
 		}
+		if m.emojiPopup != nil {
+			content = m.overlayAboveComposer(content, m.emojiPopup.View(), chatPanelLeft)
+		}
 		if m.openPicker != nil {
 			content = m.overlayMenuNearBubble(content, m.openPicker.View(), chatPanelLeft, chatBoxW)
 		}
