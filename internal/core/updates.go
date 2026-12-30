@@ -88,6 +88,11 @@ func (o *Owner) handleEvent(evt store.Event) {
 	if c.UnknownTopic != 0 {
 		o.refreshTopics(c.ChatID, []int{c.UnknownTopic})
 	}
+	if evt.Kind == store.EventNewMessage {
+		if _, ok := o.state.Store().GetChat(c.ChatID); !ok {
+			o.ensureChatKnown(c.ChatID)
+		}
+	}
 
 	focused := o.focus.showing
 	now := o.telegramNow()
@@ -169,4 +174,53 @@ func (o *Owner) LoadFolderFilters(ctx context.Context) ([]domain.FolderFilter, e
 	o.log.Info("folder filters loaded", zap.Int("count", len(filters)))
 	o.state.SetFolderFilters(filters)
 	return filters, nil
+}
+
+// ensureChatKnown registers a chat that received or sent a message while not
+// yet present in the local dialog store (for example, a brand-new bot started
+// after daemon startup). It prefers a single-peer FetchChat using a remembered
+// address and falls back to reloading the dialog list.
+func (o *Owner) ensureChatKnown(chatID int64) {
+	if chatID == 0 || o.client == nil {
+		return
+	}
+	if _, ok := o.state.Store().GetChat(chatID); ok {
+		return
+	}
+	o.fetchMu.Lock()
+	if o.ensuringChat[chatID] {
+		o.fetchMu.Unlock()
+		return
+	}
+	o.ensuringChat[chatID] = true
+	o.fetchMu.Unlock()
+
+	o.spawn(func() {
+		defer func() {
+			o.fetchMu.Lock()
+			delete(o.ensuringChat, chatID)
+			o.fetchMu.Unlock()
+		}()
+		if chat, err := o.chatOf(o.ctx, chatID); err == nil && chat.ID != 0 {
+			if msgs := o.state.Store().Messages(domain.HistoryKey{ChatID: chatID}); len(msgs) > 0 {
+				last := msgs[len(msgs)-1]
+				chat.LastMessage = &last
+				if last.ID > chat.TopMessageID {
+					chat.TopMessageID = last.ID
+				}
+			}
+			o.state.Store().SetChat(chat)
+			o.Refresh()
+			return
+		}
+		chats, err := o.client.GetDialogs(o.ctx)
+		if err != nil {
+			o.log.Warn("ensureChatKnown: GetDialogs failed", zap.Int64("chat_id", chatID), zap.Error(err))
+			return
+		}
+		if len(chats) > 0 {
+			o.state.SetDialogs(chats)
+			o.Refresh()
+		}
+	})
 }

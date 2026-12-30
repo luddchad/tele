@@ -95,6 +95,8 @@ type Owner struct {
 	// the chat rather than to a window: it is started by opening one, and also
 	// by Telegram saying a channel fell behind while nobody was looking at it.
 	repairing map[int64]bool
+	// ensuringChat guards one in-flight lookup/dialog refresh per unknown chat.
+	ensuringChat map[int64]bool
 
 	// reading is what commands are reading right now, each under a token of
 	// its own: shown to the store like a window, so the cap does not take a
@@ -168,6 +170,7 @@ func New(cfg *config.Config, log *zap.Logger, st *state.State, client Connection
 		fetching:      make(map[subKey]bool),
 		fetchAgain:    make(map[subKey]bool),
 		repairing:     make(map[int64]bool),
+		ensuringChat:  make(map[int64]bool),
 		reading:       make(map[int]readHold),
 		focus:         newFocusRegistry(),
 		outboxWake:    make(chan struct{}, 1),

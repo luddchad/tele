@@ -58,6 +58,7 @@ type RootModel struct {
 	pendingOnlyQueries    []string
 	openPickerOnStart     bool
 	autoOpenSingleAllowed bool
+	pendingAutoOpenRow    *project.ChatRow
 	chatList  *screens.ChatListModel
 	chat      *screens.ChatModel
 	login     screens.LoginModel
@@ -785,6 +786,15 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleForwardToChat(msg)
 	case screens.SearchUsersRequest:
 		return m.handleSearchUsers(msg)
+	case screens.PickerSearchRequest:
+		return m.handlePickerSearch(msg)
+	case screens.PickerSearchResult:
+		if m.chatPicker != nil {
+			newPicker, cmd := m.chatPicker.Update(msg)
+			m.chatPicker = newPicker
+			return m, cmd
+		}
+		return m, nil
 	case screens.MessageSearchRequest:
 		return m.handleMessageSearchRequest(msg)
 	case messageSearchAnswer:
@@ -800,7 +810,7 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case resolveOnlyChatsMsg:
 		return m.handleResolveOnlyChats(msg)
 	case screens.ApplyVisibleChatsMsg:
-		return m.applyVisibleChats(msg.ChatIDs, true)
+		return m.applyVisibleChats(msg.ChatIDs, msg.Rows, true)
 	case screens.CloseChatPickerMsg:
 		m.chatPicker = nil
 		return m, nil
@@ -991,11 +1001,17 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleMainKey(msg)
 	}
-	// Internal SearchModel ticks (debounce/spinner) use unexported types, so they
-	// cannot be named in the switch above; forward them to the open overlay (#82).
+	// Internal SearchModel / ChatPickerModel ticks (debounce/spinner) use
+	// unexported types, so they cannot be named in the switch above; forward
+	// them to the open overlay (#82).
 	if m.searchModel != nil && screens.IsSearchInternalMsg(msg) {
 		newSearch, cmd := m.searchModel.Update(msg)
 		m.searchModel = newSearch
+		return m, cmd
+	}
+	if m.chatPicker != nil && screens.IsChatPickerInternalMsg(msg) {
+		newPicker, cmd := m.chatPicker.Update(msg)
+		m.chatPicker = newPicker
 		return m, cmd
 	}
 	return m, nil

@@ -11,6 +11,11 @@ import "github.com/sorokin-vladimir/tele/internal/store"
 func Apply(s *State, evt store.Event) (Change, bool) {
 	switch evt.Kind {
 	case store.EventNewMessage:
+		if evt.Chat != nil && evt.Chat.ID == evt.Message.ChatID {
+			if _, exists := s.st.GetChat(evt.Message.ChatID); !exists {
+				s.st.SetChat(*evt.Chat)
+			}
+		}
 		return s.ApplyIncoming(evt.Message)
 	case store.EventReadInbox:
 		return s.ApplyReadInbox(evt.ChatID, evt.ReadMaxID)

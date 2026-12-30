@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,6 +44,7 @@ func runPickerCmd(t *testing.T, m RootModel, cmd tea.Cmd) RootModel {
 		switch msg.(type) {
 		case pickerChatsMsg, resolveOnlyChatsMsg, searchChatsMsg,
 			screens.ApplyVisibleChatsMsg, screens.CloseChatPickerMsg,
+			screens.PickerSearchRequest, screens.PickerSearchResult,
 			screens.OpenChatMsg, screens.TransitionToMainMsg, project.Delta:
 			rm = runPickerCmd(t, rm, nextCmd)
 		}
@@ -256,4 +258,188 @@ func TestChatPicker_MultiSelectViaTabClosesHiddenOpenChat(t *testing.T) {
 	assert.ElementsMatch(t, []int64{2, 3}, m.AllowedChats())
 	assert.Equal(t, int64(0), m.CurrentChatID(), "previously open hidden chat must be closed")
 	assert.Equal(t, 2, m.chatList.Total())
+}
+
+func TestChatPicker_GlobalBotSearchEvenWhenFilteredAndAutoOpens(t *testing.T) {
+	st := store.NewMemory()
+	st.SetChat(domain.Chat{ID: 1, Title: "Alice", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}})
+
+	stateDir := t.TempDir()
+	// Start with an active visibility filter so we verify picker global search
+	// is NOT suppressed by hasAllowedFilter().
+	m := newRootInternal(st, 50).WithVisibleChats(stateDir, []int64{1})
+	stub := m.owner.(*ownerStub)
+	botRow := project.ChatRow{ID: 9001, Title: "My Brand New Bot", Username: "my_new_bot", Kind: project.ChatKindBot, IsUser: true}
+	var searchCalls int
+	stub.searchContactsFn = func(_ context.Context, q string, _ int) ([]project.ChatRow, error) {
+		searchCalls++
+		if q == "@my_new_bot" {
+			return []project.ChatRow{botRow}, nil
+		}
+		return nil, nil
+	}
+
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m = next.(RootModel)
+	next, cmd := m.Update(screens.TransitionToMainMsg{})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+	m = drainOwner(t, m)
+
+	// Open picker and type "@my_new_bot".
+	next, cmd = m.handleMainKey(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	var lastCmd tea.Cmd
+	for _, r := range "@my_new_bot" {
+		next, lastCmd = m.handleMainKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m = next.(RootModel)
+	}
+	require.NotNil(t, lastCmd, "typing handle should schedule picker search debounce")
+	// Fire debounce -> PickerSearchRequest -> handlePickerSearch -> PickerSearchResult.
+	debounceMsg := lastCmd()
+	next, cmd = m.Update(debounceMsg)
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	assert.Equal(t, 1, searchCalls, "picker must run global search even when allowed filter is active")
+	require.Len(t, m.chatPicker.GlobalResults(), 1)
+	assert.Equal(t, int64(9001), m.chatPicker.GlobalResults()[0].ID)
+	assert.Contains(t, m.chatPicker.View(), "New contacts")
+	assert.Contains(t, m.chatPicker.View(), "My Brand New Bot")
+
+	// Space toggles the newly found bot on alongside the existing allowed chat.
+	next, _ = m.handleMainKey(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	m = next.(RootModel)
+	next, cmd = m.handleMainKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+	m = drainOwner(t, m)
+
+	assert.False(t, m.ChatPickerOpen())
+	assert.ElementsMatch(t, []int64{1, 9001}, m.AllowedChats())
+
+	// With no prior selection, Enter on a global bot hit selects it, persists
+	// it, and auto-opens it even though it is not yet in Store().Chats().
+	m2 := newRootInternal(st, 50).WithVisibleChats(stateDir, nil)
+	stub2 := m2.owner.(*ownerStub)
+	stub2.searchContactsFn = func(_ context.Context, q string, _ int) ([]project.ChatRow, error) {
+		if q == "@my_new_bot" {
+			return []project.ChatRow{botRow}, nil
+		}
+		return nil, nil
+	}
+	next, _ = m2.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m2 = next.(RootModel)
+	next, cmd = m2.Update(screens.TransitionToMainMsg{})
+	m2 = next.(RootModel)
+	m2 = runPickerCmd(t, m2, cmd)
+	m2 = drainOwner(t, m2)
+	next, cmd = m2.handleMainKey(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+	m2 = next.(RootModel)
+	m2 = runPickerCmd(t, m2, cmd)
+	lastCmd = nil
+	for _, r := range "@my_new_bot" {
+		next, lastCmd = m2.handleMainKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m2 = next.(RootModel)
+	}
+	require.NotNil(t, lastCmd)
+	next, cmd = m2.Update(lastCmd())
+	m2 = next.(RootModel)
+	m2 = runPickerCmd(t, m2, cmd)
+	next, cmd = m2.handleMainKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m2 = next.(RootModel)
+	m2 = runPickerCmd(t, m2, cmd)
+	m2 = drainOwner(t, m2)
+
+	assert.False(t, m2.ChatPickerOpen())
+	assert.Equal(t, []int64{9001}, m2.AllowedChats())
+	assert.Equal(t, int64(9001), m2.CurrentChatID(), "newly discovered bot should auto-open")
+
+	saved, err := visiblechats.Load(stateDir)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{9001}, saved)
+}
+
+func TestChatPicker_ExactUsernameFallbackViaResolveChat(t *testing.T) {
+	st := store.NewMemory()
+	st.SetChat(domain.Chat{ID: 1, Title: "Alice", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}})
+
+	m := newRootInternal(st, 50)
+	stub := m.owner.(*ownerStub)
+	stub.searchContactsFn = func(_ context.Context, _ string, _ int) ([]project.ChatRow, error) {
+		return nil, nil
+	}
+	var resolvedUsernames []string
+	stub.resolveChatFn = func(_ context.Context, name core.ChatName) (project.ChatRow, error) {
+		resolvedUsernames = append(resolvedUsernames, name.Username)
+		return project.ChatRow{ID: 9009, Title: "Fresh Bot", Username: "fresh_bot", Kind: project.ChatKindBot, IsUser: true}, nil
+	}
+
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m = next.(RootModel)
+	next, cmd := m.Update(screens.TransitionToMainMsg{})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	next, cmd = m.handleMainKey(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	var lastCmd tea.Cmd
+	for _, r := range "@fresh_bot" {
+		next, lastCmd = m.handleMainKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m = next.(RootModel)
+	}
+	require.NotNil(t, lastCmd)
+	debounceMsg := lastCmd()
+	next, cmd = m.Update(debounceMsg)
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	assert.Equal(t, []string{"fresh_bot"}, resolvedUsernames)
+	require.Len(t, m.chatPicker.GlobalResults(), 1)
+	assert.Equal(t, int64(9009), m.chatPicker.GlobalResults()[0].ID)
+}
+
+func TestChatPicker_LiveRefreshOnChatListReset(t *testing.T) {
+	st := store.NewMemory()
+	st.SetChat(domain.Chat{ID: 1, Title: "Alice", Peer: domain.Peer{ID: 1, Type: domain.PeerUser}})
+
+	m := newRootInternal(st, 50)
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m = next.(RootModel)
+	next, cmd := m.Update(screens.TransitionToMainMsg{})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+	m = drainOwner(t, m)
+
+	next, cmd = m.handleMainKey(tea.KeyPressMsg{Code: 'f', Mod: tea.ModCtrl})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	// Type a query and select Alice.
+	for _, r := range "ali" {
+		next, _ = m.handleMainKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		m = next.(RootModel)
+	}
+	next, _ = m.handleMainKey(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
+	m = next.(RootModel)
+	require.Equal(t, []int64{1}, m.chatPicker.SelectedIDs())
+
+	// A new matching bot dialog arrives while the picker is open.
+	st.SetChat(domain.Chat{ID: 2, Title: "AliBot", Username: "ali_bot", IsBot: true, Peer: domain.Peer{ID: 2, Type: domain.PeerUser}})
+	next, cmd = m.Update(project.Delta{
+		Sub: m.chatListSub,
+		ChatList: &project.ChatListDelta{
+			Kind: project.ChatListReset,
+		},
+	})
+	m = next.(RootModel)
+	m = runPickerCmd(t, m, cmd)
+
+	assert.Equal(t, "ali", m.chatPicker.Query(), "query must be preserved across live refresh")
+	assert.Equal(t, []int64{1}, m.chatPicker.SelectedIDs(), "selection must be preserved across live refresh")
+	require.Len(t, m.chatPicker.Results(), 2, "new dialog should appear live in open picker")
 }

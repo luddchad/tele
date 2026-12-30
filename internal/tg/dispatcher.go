@@ -132,7 +132,7 @@ func setupDispatcher(
 		log.Debug("dispatcher: new message",
 			zap.Int64("chat_id", msg.ChatID), zap.Int("msg_id", msg.ID), zap.Bool("out", msg.IsOut))
 		select {
-		case mustDeliver <- store.Event{Kind: store.EventNewMessage, Message: msg}:
+		case mustDeliver <- store.Event{Kind: store.EventNewMessage, Message: msg, Chat: chatFromEntities(raw, e)}:
 		case <-ctx.Done():
 		}
 		return nil
@@ -458,4 +458,30 @@ func extractPeerID(raw tg.MessageClass) int64 {
 func isPeerUser(raw tg.MessageClass) bool {
 	_, ok := messagePeer(raw).(*tg.PeerUser)
 	return ok
+}
+
+// chatFromEntities extracts peer metadata for the chat owning raw from the
+// update's entity maps so newly started chats and bots can be registered live.
+func chatFromEntities(raw tg.MessageClass, e tg.Entities) *domain.Chat {
+	switch p := messagePeer(raw).(type) {
+	case *tg.PeerUser:
+		if u, ok := e.Users[p.UserID]; ok {
+			if chat, ok := convertUser(u); ok {
+				return &chat
+			}
+		}
+	case *tg.PeerChat:
+		if ch, ok := e.Chats[p.ChatID]; ok {
+			if chat, ok := convertGroupChat(ch); ok {
+				return &chat
+			}
+		}
+	case *tg.PeerChannel:
+		if ch, ok := e.Channels[p.ChannelID]; ok {
+			if chat, ok := convertChannel(ch); ok {
+				return &chat
+			}
+		}
+	}
+	return nil
 }

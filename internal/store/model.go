@@ -50,6 +50,10 @@ const (
 type Event struct {
 	Kind      EventKind
 	Message   domain.Message
+	// Chat optionally carries peer metadata extracted from the update's
+	// entities so a newly started chat or bot can be registered in the store
+	// without reloading the entire dialog list.
+	Chat      *domain.Chat
 	ChatID    int64
 	ReadMaxID int
 	MsgID     int

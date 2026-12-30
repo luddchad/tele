@@ -327,3 +327,89 @@ func TestNotify_DMReactionFeedsBothSinks(t *testing.T) {
 	assert.Equal(t, int64(2), got[0].ChatID)
 	assert.Empty(t, only[Incoming](evs), "a reaction must not flash the row")
 }
+
+// A message from a brand-new bot whose entity metadata came with the update
+// registers the bot in the store right away, so chats/pickers see it without a
+// daemon restart.
+func TestUpdateLoop_NewMessageWithChatRegistersUnknownBot(t *testing.T) {
+	o, events, st := newTestOwner(t)
+	testClient(o).Subscribe(project.ChatListWindow{Limit: 10})
+	_, _ = recvDelta(t, testClient(o)) // initial Reset
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go o.RunUpdates(ctx)
+
+	now := time.Now().Truncate(time.Second)
+	bot := domain.Chat{
+		ID:       9001,
+		Title:    "My New Bot",
+		Username: "my_new_bot",
+		IsBot:    true,
+		Peer:     domain.Peer{ID: 9001, Type: domain.PeerUser, AccessHash: 12345},
+	}
+	events <- store.Event{
+		Kind: store.EventNewMessage,
+		Chat: &bot,
+		Message: domain.Message{
+			ID:     1,
+			ChatID: 9001,
+			Text:   "hello from bot",
+			Date:   now,
+		},
+	}
+
+	d, got := recvDelta(t, testClient(o))
+	require.True(t, got, "expected a delta for the newly discovered bot")
+	require.NotNil(t, d.ChatList)
+
+	stored, ok := st.GetChat(9001)
+	require.True(t, ok, "unknown bot should be registered in store")
+	assert.Equal(t, "My New Bot", stored.Title)
+	assert.Equal(t, "my_new_bot", stored.Username)
+	assert.True(t, stored.IsBot)
+	require.NotNil(t, stored.LastMessage)
+	assert.Equal(t, "hello from bot", stored.LastMessage.Text)
+	assert.Equal(t, 1, stored.UnreadCount)
+
+	rows, err := o.Chats(ctx)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, int64(9001), rows[0].ID)
+}
+
+// When an incoming message arrives for an unknown chat without entity metadata,
+// ensureChatKnown falls back to GetDialogs and registers the chat live.
+func TestUpdateLoop_NewMessageWithoutChatTriggersEnsureChatKnown(t *testing.T) {
+	conn := &stubConn{
+		dialogs: []domain.Chat{
+			{
+				ID:       9002,
+				Title:    "Discovered Bot",
+				Username: "discovered_bot",
+				IsBot:    true,
+				Peer:     domain.Peer{ID: 9002, Type: domain.PeerUser, AccessHash: 67890},
+			},
+		},
+	}
+	o, s := newOwnerWithClient(t, conn)
+	defer o.Stop()
+	c := attach(o)
+	c.Subscribe(project.ChatListWindow{Limit: 10})
+	_, _ = recvDelta(t, c)
+
+	o.handleEvent(store.Event{
+		Kind: store.EventNewMessage,
+		Message: domain.Message{
+			ID:     7,
+			ChatID: 9002,
+			Text:   "hi",
+			Date:   time.Now(),
+		},
+	})
+
+	require.Eventually(t, func() bool {
+		_, ok := s.Store().GetChat(9002)
+		return ok
+	}, time.Second, 10*time.Millisecond, "ensureChatKnown should load missing chat via GetDialogs")
+	assert.Equal(t, int32(1), conn.dialogCalls.Load())
+}

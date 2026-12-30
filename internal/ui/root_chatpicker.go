@@ -3,9 +3,11 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/sorokin-vladimir/tele/internal/core"
 	"github.com/sorokin-vladimir/tele/internal/core/project"
 	"github.com/sorokin-vladimir/tele/internal/domain"
 	"github.com/sorokin-vladimir/tele/internal/ui/components"
@@ -114,6 +116,55 @@ func (m RootModel) handlePickerChats(msg pickerChatsMsg) (RootModel, tea.Cmd) {
 	return m, nil
 }
 
+// isTelegramUsername reports whether s looks like a valid Telegram username
+// (without the leading @): 5+ ASCII letters, digits, or underscores.
+func isTelegramUsername(s string) bool {
+	if len(s) < 5 || len(s) > 32 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// handlePickerSearch runs a server-side search for the chat picker overlay.
+// Unlike "/" quick search, it is intentionally NOT gated by hasAllowedFilter(),
+// because picking new chats/bots is the whole point of the picker. When the
+// query looks like an exact @username not already returned by contacts.search,
+// it also tries ResolveChat so brand-new @BotFather bots are found immediately.
+func (m RootModel) handlePickerSearch(req screens.PickerSearchRequest) (RootModel, tea.Cmd) {
+	if m.owner == nil {
+		return m, nil
+	}
+	ctx, owner := m.ctx, m.owner
+	query, serial := req.Query, req.Serial
+	const limit = 10
+	return m, func() tea.Msg {
+		chats, err := owner.SearchContacts(ctx, query, limit)
+		uname := strings.TrimPrefix(strings.TrimSpace(query), "@")
+		if isTelegramUsername(uname) {
+			foundExact := false
+			for _, c := range chats {
+				if c.Username != "" && strings.EqualFold(c.Username, uname) {
+					foundExact = true
+					break
+				}
+			}
+			if !foundExact {
+				if resolved, rerr := owner.ResolveChat(ctx, core.ChatName{Username: uname}); rerr == nil && resolved.ID != 0 {
+					chats = append([]project.ChatRow{resolved}, chats...)
+					err = nil
+				}
+			}
+		}
+		return screens.PickerSearchResult{Query: query, Serial: serial, Chats: chats, Err: err}
+	}
+}
+
 func (m RootModel) resolveOnlyChatsCmd() tea.Cmd {
 	ctx, owner := m.ctx, m.owner
 	return func() tea.Msg {
@@ -141,10 +192,10 @@ func (m RootModel) handleResolveOnlyChats(msg resolveOnlyChatsMsg) (RootModel, t
 		}
 		return next, tea.Batch(pcmd, warnCmd)
 	}
-	return m.applyVisibleChats(ids, false)
+	return m.applyVisibleChats(ids, nil, false)
 }
 
-func (m RootModel) applyVisibleChats(ids []int64, persist bool) (RootModel, tea.Cmd) {
+func (m RootModel) applyVisibleChats(ids []int64, rows []project.ChatRow, persist bool) (RootModel, tea.Cmd) {
 	m.chatPicker = nil
 	m.pendingOnlyQueries = nil
 	m.setAllowedChats(ids)
@@ -211,6 +262,17 @@ func (m RootModel) applyVisibleChats(ids []int64, persist bool) (RootModel, tea.
 	}
 
 	m.autoOpenSingleAllowed = len(m.allowedChats) == 1 && m.currentChatID != m.allowedChats[0]
+	m.pendingAutoOpenRow = nil
+	if m.autoOpenSingleAllowed {
+		want := m.allowedChats[0]
+		for i := range rows {
+			if rows[i].ID == want {
+				r := rows[i]
+				m.pendingAutoOpenRow = &r
+				break
+			}
+		}
+	}
 	m.chatList.SetCursor(0)
 
 	if m.owner != nil {

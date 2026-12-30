@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -16,32 +17,73 @@ import (
 )
 
 // ApplyVisibleChatsMsg asks RootModel to apply the chosen visible chat IDs.
-// A nil/empty slice resets the filter so all chats are visible.
+// A nil/empty slice resets the filter so all chats are visible. Rows optionally
+// carries row metadata for newly discovered contacts/bots not yet in the store.
 type ApplyVisibleChatsMsg struct {
 	ChatIDs []int64
+	Rows    []project.ChatRow
 }
 
 // CloseChatPickerMsg closes the picker without changing visibility.
 type CloseChatPickerMsg struct{}
+
+// PickerSearchRequest asks RootModel to run a server-side contact/username
+// search for the chat picker overlay.
+type PickerSearchRequest struct {
+	Query  string
+	Serial int
+}
+
+// PickerSearchResult carries server-side search results back to ChatPickerModel.
+type PickerSearchResult struct {
+	Query  string
+	Serial int
+	Chats  []project.ChatRow
+	Err    error
+}
+
+type pickerDebounceMsg struct{ Serial int }
+type pickerSpinnerTickMsg struct{ Serial int }
+
+// IsChatPickerInternalMsg reports whether msg is an internal ChatPickerModel
+// tick that must be routed back into Update (debounce / spinner).
+func IsChatPickerInternalMsg(msg tea.Msg) bool {
+	switch msg.(type) {
+	case pickerDebounceMsg, pickerSpinnerTickMsg:
+		return true
+	}
+	return false
+}
 
 const (
 	chatPickerWidth   = 60
 	chatPickerMaxRows = 12
 )
 
+type pickerRow struct {
+	header string
+	chat   project.ChatRow
+	isChat bool
+}
+
 // ChatPickerModel is a searchable multi-select overlay for choosing which chats
 // remain visible while all other chats stay completely hidden.
 type ChatPickerModel struct {
-	query       string
-	all         []project.ChatRow
-	results     []project.ChatRow
-	selected    map[int64]bool
-	touched     bool
-	chatsLoaded bool
-	list        *components.ListView
-	width       int
-	height      int
-	keyMap      keys.KeyMap
+	query         string
+	all           []project.ChatRow
+	results       []project.ChatRow
+	globalResults []project.ChatRow
+	globalLoading bool
+	serial        int
+	spinner       components.Spinner
+	selected      map[int64]bool
+	pickedRows    map[int64]project.ChatRow
+	touched       bool
+	chatsLoaded   bool
+	list          *components.ListView
+	width         int
+	height        int
+	keyMap        keys.KeyMap
 }
 
 // NewChatPickerModel builds the visible-chats picker. A nil chats slice shows
@@ -54,11 +96,13 @@ func NewChatPickerModel(chats []project.ChatRow, selectedIDs []int64, width, hei
 		}
 	}
 	m := &ChatPickerModel{
-		selected: sel,
-		list:     components.NewListView(false),
-		width:    width,
-		height:   height,
-		keyMap:   km,
+		selected:   sel,
+		pickedRows: make(map[int64]project.ChatRow),
+		spinner:    components.NewSpinner(),
+		list:       components.NewListView(false),
+		width:      width,
+		height:     height,
+		keyMap:     km,
 	}
 	if chats != nil {
 		m.SetChats(chats)
@@ -67,10 +111,11 @@ func NewChatPickerModel(chats []project.ChatRow, selectedIDs []int64, width, hei
 }
 
 // SetChats installs the full chat list for picking while keeping the current
-// query and selection.
+// query, selection, and global search results.
 func (m *ChatPickerModel) SetChats(chats []project.ChatRow) {
 	m.all = chats
 	m.chatsLoaded = true
+	m.globalResults = dedupGlobal(m.globalResults, m.all)
 	m.filter(false)
 }
 
@@ -83,8 +128,14 @@ func (m *ChatPickerModel) SetSize(width, height int) {
 // Query returns the current search query.
 func (m *ChatPickerModel) Query() string { return m.query }
 
-// Results returns the currently filtered rows.
+// Results returns the currently filtered local dialog rows.
 func (m *ChatPickerModel) Results() []project.ChatRow { return m.results }
+
+// GlobalResults returns the currently displayed server-side search results.
+func (m *ChatPickerModel) GlobalResults() []project.ChatRow { return m.globalResults }
+
+// GlobalLoading reports whether a server-side search request is in flight.
+func (m *ChatPickerModel) GlobalLoading() bool { return m.globalLoading }
 
 // SelectedIDs returns the selected chat IDs in chat-list order.
 func (m *ChatPickerModel) SelectedIDs() []int64 { return m.selectedSliceInOrder() }
@@ -109,14 +160,109 @@ func (m *ChatPickerModel) selectedSliceInOrder() []int64 {
 	return out
 }
 
+func (m *ChatPickerModel) selectedRowsInOrder() []project.ChatRow {
+	ids := m.selectedSliceInOrder()
+	if len(ids) == 0 {
+		return nil
+	}
+	byID := make(map[int64]project.ChatRow, len(m.all)+len(m.globalResults)+len(m.pickedRows))
+	for _, c := range m.all {
+		byID[c.ID] = c
+	}
+	for _, c := range m.globalResults {
+		if _, ok := byID[c.ID]; !ok {
+			byID[c.ID] = c
+		}
+	}
+	for id, c := range m.pickedRows {
+		if _, ok := byID[id]; !ok {
+			byID[id] = c
+		}
+	}
+	out := make([]project.ChatRow, 0, len(ids))
+	for _, id := range ids {
+		if row, ok := byID[id]; ok {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (m *ChatPickerModel) showSections() bool {
+	return strings.TrimSpace(m.query) != "" && (len(m.globalResults) > 0 || m.globalLoading)
+}
+
+func (m *ChatPickerModel) rowModel() []pickerRow {
+	sections := m.showSections()
+	rows := make([]pickerRow, 0, len(m.results)+len(m.globalResults)+2)
+	if sections && len(m.results) > 0 {
+		rows = append(rows, pickerRow{header: "Chats"})
+	}
+	for _, c := range m.results {
+		rows = append(rows, pickerRow{chat: c, isChat: true})
+	}
+	if sections {
+		header := "New contacts"
+		if m.globalLoading {
+			header += " " + m.spinner.View()
+		}
+		rows = append(rows, pickerRow{header: header})
+	}
+	for _, c := range m.globalResults {
+		rows = append(rows, pickerRow{chat: c, isChat: true})
+	}
+	return rows
+}
+
+func (m *ChatPickerModel) selectableAt(cursor int) (project.ChatRow, bool) {
+	rows := m.rowModel()
+	if cursor < 0 || cursor >= len(rows) || !rows[cursor].isChat {
+		return project.ChatRow{}, false
+	}
+	return rows[cursor].chat, true
+}
+
+func (m *ChatPickerModel) syncCount() {
+	rows := m.rowModel()
+	m.list.SetSelectable(func(i int) bool {
+		return i >= 0 && i < len(rows) && rows[i].isChat
+	})
+	m.list.SetCount(len(rows))
+}
+
+func (m *ChatPickerModel) spinnerTick(serial int) tea.Cmd {
+	return tea.Tick(searchSpinnerRate, func(time.Time) tea.Msg {
+		return pickerSpinnerTickMsg{Serial: serial}
+	})
+}
+
+func (m *ChatPickerModel) onQueryChanged(resetCursor bool) tea.Cmd {
+	m.filter(resetCursor)
+	m.serial++
+	q := strings.TrimPrefix(strings.TrimSpace(m.query), "@")
+	if len([]rune(q)) < searchMinChars {
+		m.globalResults = nil
+		m.globalLoading = false
+		m.syncCount()
+		return nil
+	}
+	serial := m.serial
+	return tea.Tick(searchDebounce, func(time.Time) tea.Msg {
+		return pickerDebounceMsg{Serial: serial}
+	})
+}
+
 func (m *ChatPickerModel) toggleCurrent() {
-	cursor := m.list.Cursor()
-	if cursor >= 0 && cursor < len(m.results) {
-		id := m.results[cursor].ID
-		if m.selected[id] {
-			delete(m.selected, id)
+	if row, ok := m.selectableAt(m.list.Cursor()); ok {
+		if m.selected[row.ID] {
+			delete(m.selected, row.ID)
+			delete(m.pickedRows, row.ID)
 		} else {
-			m.selected[id] = true
+			m.selected[row.ID] = true
+			if m.pickedRows == nil {
+				m.pickedRows = make(map[int64]project.ChatRow)
+			}
+			m.pickedRows[row.ID] = row
 		}
 		m.touched = true
 	}
@@ -144,12 +290,22 @@ func (m *ChatPickerModel) filter(resetCursor bool) {
 	q := strings.TrimSpace(m.query)
 	if q == "" {
 		selectedRows := make([]project.ChatRow, 0, len(m.selected))
+		seen := make(map[int64]bool, len(m.selected))
 		otherRows := make([]project.ChatRow, 0, len(m.all))
 		for _, c := range m.all {
 			if m.selected[c.ID] {
 				selectedRows = append(selectedRows, c)
+				seen[c.ID] = true
 			} else {
 				otherRows = append(otherRows, c)
+			}
+		}
+		// Keep checked global hits visible at the top if the query is cleared
+		// before pressing Enter.
+		for id, row := range m.pickedRows {
+			if m.selected[id] && !seen[id] {
+				selectedRows = append(selectedRows, row)
+				seen[id] = true
 			}
 		}
 		m.results = append(selectedRows, otherRows...)
@@ -194,7 +350,7 @@ func (m *ChatPickerModel) filter(resetCursor bool) {
 			m.results[i] = r.row
 		}
 	}
-	m.list.SetCount(len(m.results))
+	m.syncCount()
 	if resetCursor {
 		m.list.SetCursor(0)
 	}
@@ -204,11 +360,10 @@ func (m *ChatPickerModel) autocompleteGhost() string {
 	if m.query == "" {
 		return ""
 	}
-	cursor := m.list.Cursor()
-	if cursor < 0 || cursor >= len(m.results) {
+	row, ok := m.selectableAt(m.list.Cursor())
+	if !ok {
 		return ""
 	}
-	row := m.results[cursor]
 	qLower := strings.ToLower(m.query)
 	qRunes := []rune(m.query)
 	if strings.HasPrefix(strings.ToLower(row.Title), qLower) {
@@ -262,10 +417,38 @@ func inputLineWithGhost(text, ghost string, inner int) string {
 }
 
 func (m *ChatPickerModel) Update(msg tea.Msg) (*ChatPickerModel, tea.Cmd) {
+	switch tm := msg.(type) {
+	case pickerDebounceMsg:
+		q := strings.TrimPrefix(strings.TrimSpace(m.query), "@")
+		if tm.Serial != m.serial || len([]rune(q)) < searchMinChars {
+			return m, nil
+		}
+		m.globalLoading = true
+		m.syncCount()
+		serial := m.serial
+		query := m.query
+		return m, tea.Batch(
+			func() tea.Msg { return PickerSearchRequest{Query: query, Serial: serial} },
+			m.spinnerTick(serial),
+		)
+	case pickerSpinnerTickMsg:
+		if tm.Serial != m.serial || !m.globalLoading {
+			return m, nil
+		}
+		m.spinner.Tick()
+		return m, m.spinnerTick(tm.Serial)
+	case PickerSearchResult:
+		if tm.Serial != m.serial {
+			return m, nil
+		}
+		m.globalLoading = false
+		m.globalResults = dedupGlobal(tm.Chats, m.results, m.all)
+		m.syncCount()
+		return m, nil
+	}
 	if paste, ok := msg.(tea.PasteMsg); ok {
 		m.query += paste.Content
-		m.filter(true)
-		return m, nil
+		return m, m.onQueryChanged(true)
 	}
 	km, ok := msg.(tea.KeyPressMsg)
 	if !ok {
@@ -278,33 +461,33 @@ func (m *ChatPickerModel) Update(msg tea.Msg) (*ChatPickerModel, tea.Cmd) {
 		m.toggleCurrent()
 		return m, nil
 	case tea.KeyTab:
-		cursor := m.list.Cursor()
-		if m.query != "" && cursor >= 0 && cursor < len(m.results) {
-			row := m.results[cursor]
-			if !strings.EqualFold(strings.TrimSpace(m.query), row.Title) {
-				m.query = row.Title
-				m.filter(true)
-				return m, nil
+		if m.query != "" {
+			if row, ok := m.selectableAt(m.list.Cursor()); ok {
+				if !strings.EqualFold(strings.TrimSpace(m.query), row.Title) {
+					m.query = row.Title
+					return m, m.onQueryChanged(true)
+				}
 			}
 		}
 		m.toggleCurrent()
 		return m, nil
 	case tea.KeyEnter:
 		if !m.touched && len(m.selected) == 0 {
-			cursor := m.list.Cursor()
-			if cursor >= 0 && cursor < len(m.results) {
-				id := m.results[cursor].ID
-				return m, func() tea.Msg { return ApplyVisibleChatsMsg{ChatIDs: []int64{id}} }
+			if row, ok := m.selectableAt(m.list.Cursor()); ok {
+				return m, func() tea.Msg {
+					return ApplyVisibleChatsMsg{ChatIDs: []int64{row.ID}, Rows: []project.ChatRow{row}}
+				}
 			}
 			return m, func() tea.Msg { return CloseChatPickerMsg{} }
 		}
 		ids := m.selectedSliceInOrder()
-		return m, func() tea.Msg { return ApplyVisibleChatsMsg{ChatIDs: ids} }
+		rows := m.selectedRowsInOrder()
+		return m, func() tea.Msg { return ApplyVisibleChatsMsg{ChatIDs: ids, Rows: rows} }
 	case tea.KeyBackspace:
 		if len(m.query) > 0 {
 			r := []rune(m.query)
 			m.query = string(r[:len(r)-1])
-			m.filter(true)
+			return m, m.onQueryChanged(true)
 		}
 		return m, nil
 	case tea.KeyDown:
@@ -320,7 +503,7 @@ func (m *ChatPickerModel) Update(msg tea.Msg) (*ChatPickerModel, tea.Cmd) {
 		case "ctrl+u":
 			if m.query != "" {
 				m.query = ""
-				m.filter(true)
+				return m, m.onQueryChanged(true)
 			}
 		case "ctrl+j":
 			m.list.MoveDown()
@@ -333,7 +516,7 @@ func (m *ChatPickerModel) Update(msg tea.Msg) (*ChatPickerModel, tea.Cmd) {
 			}
 			if km.Text != "" {
 				m.query += km.Text
-				m.filter(true)
+				return m, m.onQueryChanged(true)
 			}
 		}
 		return m, nil
@@ -394,13 +577,18 @@ func (m *ChatPickerModel) View() string {
 	lines := []string{queryLine, divider}
 
 	vis := m.visibleRows()
-	if !m.chatsLoaded {
+	rows := m.rowModel()
+	if !m.chatsLoaded && len(rows) == 0 {
 		lines = append(lines, theme.S().SearchHeader.Width(inner).Render("Loading chats..."))
-	} else if len(m.results) == 0 {
+	} else if len(rows) == 0 {
 		lines = append(lines, theme.S().SearchHeader.Width(inner).Render("no matching chats"))
 	} else {
 		rowFn := func(i int, selected bool) string {
-			c := m.results[i]
+			r := rows[i]
+			if !r.isChat {
+				return theme.S().SearchHeader.Width(inner).MaxWidth(inner).Render(runewidth.Truncate(r.header, inner, "…"))
+			}
+			c := r.chat
 			mark := "[ ] "
 			if m.selected[c.ID] {
 				mark = "[x] "

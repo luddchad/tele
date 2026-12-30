@@ -91,7 +91,7 @@ func TestApplyVisibleChats_HidingActiveChatStopsGif(t *testing.T) {
 	m.gifFrames[55] = []image.Image{solidFrame(4, 4)}
 	m.gifFramesOrder = []int64{55}
 
-	m, _ = m.applyVisibleChats([]int64{2}, false)
+	m, _ = m.applyVisibleChats([]int64{2}, nil, false)
 	assert.Equal(t, int64(0), m.currentChatID)
 	assert.Equal(t, int64(0), m.gifActiveID)
 	assert.Empty(t, m.gifFrames)

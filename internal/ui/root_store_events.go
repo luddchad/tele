@@ -37,16 +37,39 @@ func (m RootModel) handleChatListDelta(d *project.ChatListDelta) (RootModel, tea
 	case project.ChatListReset:
 		m.chatList.SetWindow(d.Offset, d.Total, d.Rows)
 		m.chatList.SetActive(m.currentChatID)
+		var cmds []tea.Cmd
 		if m.autoOpenSingleAllowed && len(m.allowedChats) == 1 && m.currentChatID == 0 {
 			want := m.allowedChats[0]
+			opened := false
 			for _, r := range d.Rows {
 				if r.ID == want {
 					m.autoOpenSingleAllowed = false
+					m.pendingAutoOpenRow = nil
 					m.chatList.SetActiveByID(r.ID)
 					open := screens.OpenChatMsg{ChatID: r.ID, Title: r.Title, IsForum: r.IsForum}
-					return m, func() tea.Msg { return open }
+					cmds = append(cmds, func() tea.Msg { return open })
+					opened = true
+					break
 				}
 			}
+			if !opened && m.pendingAutoOpenRow != nil && m.pendingAutoOpenRow.ID == want {
+				r := *m.pendingAutoOpenRow
+				m.autoOpenSingleAllowed = false
+				m.pendingAutoOpenRow = nil
+				m.chatList.SetActiveByID(r.ID)
+				open := screens.OpenChatMsg{ChatID: r.ID, Title: r.Title, IsForum: r.IsForum}
+				cmds = append(cmds, func() tea.Msg { return open })
+			}
+		}
+		if m.chatPicker != nil && m.owner != nil {
+			ctx, owner := m.ctx, m.owner
+			cmds = append(cmds, func() tea.Msg {
+				chats, err := owner.Chats(ctx)
+				return pickerChatsMsg{chats: chats, err: err}
+			})
+		}
+		if len(cmds) > 0 {
+			return m, tea.Batch(cmds...)
 		}
 
 	case project.ChatListRow:

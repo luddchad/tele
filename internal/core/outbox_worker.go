@@ -165,6 +165,9 @@ func (o *Owner) recordSent(e domain.OutboxEntry, sent domain.Message) {
 
 	// Commits, so the listener clears the entry before the projections rebuild.
 	o.state.ApplyIncoming(sent)
+	if _, ok := o.state.Store().GetChat(sent.ChatID); !ok {
+		o.ensureChatKnown(sent.ChatID)
+	}
 
 	// The listener normally has the row already. This is the backstop for the
 	// case where it did not: the send happened, and a bubble stuck at "sending"

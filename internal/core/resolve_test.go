@@ -28,6 +28,10 @@ func (s *stubClient) ResolveUsername(_ context.Context, username string) (domain
 	return s.byUsername, nil
 }
 
+func (s *stubClient) GetDialogs(context.Context) ([]domain.Chat, error) {
+	return nil, s.err
+}
+
 // A chat is named by its id when the owner holds it (#181).
 func TestResolveChat_ByID(t *testing.T) {
 	o, st := newCmdOwner(t, &stubClient{})

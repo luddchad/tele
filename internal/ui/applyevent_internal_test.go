@@ -105,6 +105,10 @@ type ownerStub struct {
 
 	// answerErr is what every login answer is refused with, nil to take it.
 	answerErr error
+
+	// Optional overrides for picker global search tests.
+	searchContactsFn func(ctx context.Context, q string, limit int) ([]project.ChatRow, error)
+	resolveChatFn    func(ctx context.Context, name core.ChatName) (project.ChatRow, error)
 }
 
 func (o *ownerStub) EndAccount(reason core.EndReason) { o.endedWith = append(o.endedWith, reason) }
@@ -234,7 +238,10 @@ func (o *ownerStub) SetUnreadMark(_ context.Context, chatID int64, unread bool) 
 	return nil
 }
 
-func (o *ownerStub) SearchContacts(_ context.Context, _ string, _ int) ([]project.ChatRow, error) {
+func (o *ownerStub) SearchContacts(ctx context.Context, q string, limit int) ([]project.ChatRow, error) {
+	if o.searchContactsFn != nil {
+		return o.searchContactsFn(ctx, q, limit)
+	}
 	return nil, o.err
 }
 
@@ -254,7 +261,10 @@ func (o *ownerStub) Chats(_ context.Context) ([]project.ChatRow, error) {
 
 // ResolveChat and History are for commands; a window names a chat by id and
 // subscribes to its history.
-func (o *ownerStub) ResolveChat(context.Context, core.ChatName) (project.ChatRow, error) {
+func (o *ownerStub) ResolveChat(ctx context.Context, name core.ChatName) (project.ChatRow, error) {
+	if o.resolveChatFn != nil {
+		return o.resolveChatFn(ctx, name)
+	}
 	return project.ChatRow{}, o.err
 }
 
