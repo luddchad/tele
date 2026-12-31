@@ -776,6 +776,8 @@ func richEntity(rt domain.RichText) (typ, url string) {
 		return "underline", ""
 	case domain.RichTextStrike:
 		return "strike", ""
+	case domain.RichTextSpoiler:
+		return "spoiler", ""
 	case domain.RichTextFixed:
 		return "code", ""
 	case domain.RichTextURL:

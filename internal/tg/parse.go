@@ -574,6 +574,10 @@ func convertEntities(entities []tg.MessageEntityClass) []domain.MessageEntity {
 			out = append(out, domain.MessageEntity{Type: "strike", Offset: v.Offset, Length: v.Length})
 		case *tg.MessageEntityUnderline:
 			out = append(out, domain.MessageEntity{Type: "underline", Offset: v.Offset, Length: v.Length})
+		case *tg.MessageEntitySpoiler:
+			out = append(out, domain.MessageEntity{Type: "spoiler", Offset: v.Offset, Length: v.Length})
+		case *tg.MessageEntityBlockquote:
+			out = append(out, domain.MessageEntity{Type: "blockquote", Offset: v.Offset, Length: v.Length})
 		case *tg.MessageEntityTextURL:
 			out = append(out, domain.MessageEntity{Type: "text_url", Offset: v.Offset, Length: v.Length, URL: v.URL})
 		case *tg.MessageEntityURL:

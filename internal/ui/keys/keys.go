@@ -132,6 +132,7 @@ func DefaultKeyMap() KeyMap {
 			"s":      ActionDownloadFile,
 			"y":      ActionCopyMessage,
 			"Y":      ActionCopyWithNames,
+			"S":      ActionToggleSpoiler,
 			"V":      ActionVisualSelect,
 			"m":      ActionVisualMark,
 			"P":      ActionShowProfile,
@@ -164,6 +165,7 @@ func DefaultKeyMap() KeyMap {
 			"s":     ActionDownloadFile,
 			"y":     ActionCopyMessage,
 			"Y":     ActionCopyWithNames,
+			"S":     ActionToggleSpoiler,
 			"P":     ActionShowProfile,
 		},
 		ContextDeleteSubMenu: {

@@ -20,6 +20,7 @@ const (
 	RichTextItalic
 	RichTextUnderline
 	RichTextStrike
+	RichTextSpoiler
 	RichTextFixed // inline fixed-width code
 	RichTextURL
 	RichTextEmail

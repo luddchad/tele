@@ -57,7 +57,7 @@ var actionDisplayOrder = []keys.Action{
 	keys.ActionChatSearch, keys.ActionSearch, keys.ActionMessageSearch, keys.ActionMessageSearchAll,
 	keys.ActionToggleScope, keys.ActionOpenContextMenu,
 	keys.ActionReply, keys.ActionReact, keys.ActionOpenStickerPicker, keys.ActionEdit, keys.ActionForward,
-	keys.ActionCopyMessage, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
+	keys.ActionCopyMessage, keys.ActionToggleSpoiler, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
 	keys.ActionOpenInViewer, keys.ActionOpenExternal,
 	keys.ActionPlayVoice, keys.ActionDownloadFile, keys.ActionJumpToOriginal,
 	keys.ActionJumpPinned, keys.ActionShowPinned, keys.ActionJumpUnread,
@@ -210,6 +210,19 @@ func extraHelpSections() []helpSection {
 				{Key: "1-9", Desc: "quick-pick item"},
 				{Key: "enter", Desc: "press / open"},
 				{Key: "esc", Desc: "close"},
+			},
+		},
+		{
+			Title: "Formatting (composer)",
+			Rows: []helpRow{
+				{Key: "**text**", Desc: "bold"},
+				{Key: "*text* / __text__", Desc: "italic"},
+				{Key: "~~text~~", Desc: "strikethrough"},
+				{Key: "++text++", Desc: "underline"},
+				{Key: "||text||", Desc: "spoiler (S to reveal/hide)"},
+				{Key: "> quote", Desc: "blockquote"},
+				{Key: "`code` / ```lang", Desc: "inline code / code block"},
+				{Key: "[text](url)", Desc: "hyperlink"},
 			},
 		},
 		{

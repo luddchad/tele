@@ -72,7 +72,7 @@ func TestRenderEntities_Pre(t *testing.T) {
 }
 
 func TestRenderEntities_UnknownType_PassesThrough(t *testing.T) {
-	entities := []domain.MessageEntity{{Type: "spoiler", Offset: 0, Length: 5}}
+	entities := []domain.MessageEntity{{Type: "custom_emoji", Offset: 0, Length: 5}}
 	result := components.RenderEntities("hello world", entities)
 	assert.Equal(t, "hello world", result)
 }

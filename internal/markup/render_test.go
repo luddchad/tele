@@ -63,6 +63,8 @@ func TestParseRenderRoundTrip(t *testing.T) {
 		"**жирный 😀**",
 		"hello_world",
 		"2**3",
+		"||secret||",
+		"> quoted line\n> second line",
 	}
 	for _, src := range cases {
 		t.Run(src, func(t *testing.T) {

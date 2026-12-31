@@ -395,6 +395,9 @@ func (ml *MessageList) SetMessages(msgs []domain.Message) {
 	if ml.reloadKeepingVisual(msgs) {
 		return
 	}
+	if len(msgs) == 0 {
+		clear(ml.revealedSpoilers)
+	}
 	ml.items = ml.buildItems(msgs)
 	ml.invalidateHeights()
 	ml.viewStart, ml.lineOffset = ml.positionAtBottom()

@@ -92,6 +92,18 @@ func (ml *MessageList) SelectedMessageText() (string, bool) {
 	return "", false
 }
 
+// SelectedMessageHasSpoiler reports whether the selected message contains a spoiler entity.
+func (ml *MessageList) SelectedMessageHasSpoiler() bool {
+	msg := ml.computeSelectedMsg()
+	return msg != nil && MessageHasSpoiler(*msg)
+}
+
+// SelectedMessageSpoilerRevealed reports whether spoilers in the selected message are revealed.
+func (ml *MessageList) SelectedMessageSpoilerRevealed() bool {
+	msg := ml.computeSelectedMsg()
+	return msg != nil && ml.IsSpoilerRevealed(msg.ID)
+}
+
 // SelectedMessageOpenTargets returns the openable targets (media + links) of the
 // selected message, in display order. For a collapsed album it enumerates every
 // media part. Empty when nothing is openable.

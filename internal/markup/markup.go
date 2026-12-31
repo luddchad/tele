@@ -14,7 +14,7 @@ import (
 
 // escapable lists the characters a backslash may escape. A backslash before any
 // other character stays literal, so Windows paths and regexes survive untouched.
-const escapable = "*_~+[]()`\\"
+const escapable = "*_~+|[]()`\\"
 
 // UTF16Len returns the number of UTF-16 code units in s.
 func UTF16Len(s string) int {
@@ -68,10 +68,12 @@ func Parse(src string) (string, []domain.MessageEntity) {
 	return b.sb.String(), b.ents
 }
 
-// parseBlocks peels fenced code blocks off the source. A fence is a line
-// starting with ```; everything up to the closing fence is the literal content
-// of a pre entity. Every other line goes to the inline parser one line at a
-// time, which is what keeps inline markers from spanning newlines.
+// parseBlocks peels fenced code blocks and blockquote runs off the source. A
+// fence is a line starting with ```; everything up to the closing fence is the
+// literal content of a pre entity. Contiguous lines starting with > form a
+// blockquote entity (inline markup is still parsed inside each line). Every
+// other line goes to the inline parser one line at a time, which is what keeps
+// inline markers from spanning newlines.
 func parseBlocks(b *builder, src string) {
 	lines := strings.Split(src, "\n")
 	first := true
@@ -97,10 +99,41 @@ func parseBlocks(b *builder, src string) {
 				continue
 			}
 		}
+		if isQuoteLine(lines[i]) {
+			sep()
+			start := b.u16
+			j := i
+			for j < len(lines) && isQuoteLine(lines[j]) {
+				if j > i {
+					b.writeString("\n")
+				}
+				content := stripQuotePrefix(lines[j])
+				parseInline(b, []rune(content))
+				j++
+			}
+			if b.u16 > start {
+				b.ents = append(b.ents, domain.MessageEntity{
+					Type:   "blockquote",
+					Offset: start,
+					Length: b.u16 - start,
+				})
+			}
+			i = j
+			continue
+		}
 		sep()
 		parseInline(b, []rune(lines[i]))
 		i++
 	}
+}
+
+func isQuoteLine(line string) bool {
+	return strings.HasPrefix(line, ">")
+}
+
+func stripQuotePrefix(line string) string {
+	s := strings.TrimPrefix(line, ">")
+	return strings.TrimPrefix(s, " ")
 }
 
 // findFenceClose returns the index of the line closing the fence opened at
@@ -135,10 +168,13 @@ var markers = []marker{
 	{"__", "italic"},
 	{"~~", "strike"},
 	{"++", "underline"},
+	{"||", "spoiler"},
+	{"*", "italic"},
 }
 
 // markerAt reports the marker opening at i. An opener must be followed by a
-// non-space, which is what leaves "i++ and ++j" and "a ** b" alone.
+// non-space, which is what leaves "i++ and ++j" and "a ** b" alone. Single "*"
+// additionally rejects "**" so bold is never misread as nested italics.
 func markerAt(rs []rune, i int) (marker, bool) {
 	for _, m := range markers {
 		t := []rune(m.tok)
@@ -146,6 +182,9 @@ func markerAt(rs []rune, i int) (marker, bool) {
 			continue
 		}
 		if string(rs[i:i+len(t)]) != m.tok {
+			continue
+		}
+		if m.tok == "*" && rs[i+1] == '*' {
 			continue
 		}
 		if unicode.IsSpace(rs[i+len(t)]) {
@@ -159,7 +198,7 @@ func markerAt(rs []rune, i int) (marker, bool) {
 // findCloser returns the index of the token closing a span that opened before
 // from, or -1. Escaped characters and code spans are skipped, so neither can
 // close an outer span. A closer needs a non-space to its left, and content must
-// be non-empty.
+// be non-empty. Single "*" skips "**" runs so bold spans inside italics survive.
 func findCloser(rs []rune, from int, tok string) int {
 	t := []rune(tok)
 	for j := from; j+len(t) <= len(rs); {
@@ -174,6 +213,12 @@ func findCloser(rs []rune, from int, tok string) int {
 			}
 		}
 		if string(rs[j:j+len(t)]) == tok && j > from && !unicode.IsSpace(rs[j-1]) {
+			if tok == "*" {
+				if rs[j-1] == '*' || (j+1 < len(rs) && rs[j+1] == '*') {
+					j += 2
+					continue
+				}
+			}
 			return j
 		}
 		j++
@@ -339,29 +384,64 @@ func Render(text string, entities []domain.MessageEntity) string {
 	}
 
 	var sb strings.Builder
+	atLineStart := true
+	inQuote := 0
 	for i := 0; i <= n; i++ {
+		closingQuote := 0
 		for _, s := range closes[i] {
+			if s.typ == "blockquote" {
+				closingQuote++
+				continue
+			}
 			sb.WriteString(closeTok(s))
+		}
+		if closingQuote > 0 {
+			inQuote -= closingQuote
+			if inQuote < 0 {
+				inQuote = 0
+			}
 		}
 		if i == n {
 			break
 		}
+		openingQuote := 0
 		for _, s := range opens[i] {
+			if s.typ == "blockquote" {
+				openingQuote++
+				continue
+			}
+		}
+		if openingQuote > 0 {
+			inQuote += openingQuote
+			if atLineStart {
+				sb.WriteString("> ")
+				atLineStart = false
+			}
+		}
+		for _, s := range opens[i] {
+			if s.typ == "blockquote" {
+				continue
+			}
 			sb.WriteString(openTok(s))
 		}
 		if s := leaves[i]; s != nil {
 			sb.WriteString(leafSource(*s, runes))
 			i = s.end - 1 // the loop's i++ lands on s.end
+			atLineStart = false
 			continue
 		}
+		if atLineStart && inQuote > 0 && runes[i] != '\n' {
+			sb.WriteString("> ")
+		}
 		sb.WriteString(escapeAt(runes, i))
+		atLineStart = runes[i] == '\n'
 	}
 	return sb.String()
 }
 
 func renderable(typ string) bool {
 	switch typ {
-	case "bold", "italic", "strike", "underline", "code", "pre", "text_url":
+	case "bold", "italic", "strike", "underline", "spoiler", "blockquote", "code", "pre", "text_url":
 		return true
 	}
 	return false
@@ -410,7 +490,7 @@ func escapeAt(runes []rune, i int) string {
 		return `\\`
 	case r == '`':
 		return "\\`"
-	case strings.ContainsRune("*_~+", r):
+	case strings.ContainsRune("*_~+|", r):
 		if i+1 < len(runes) && runes[i+1] == r {
 			return "\\" + string(r)
 		}

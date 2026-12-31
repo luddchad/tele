@@ -99,14 +99,14 @@ func TestMergeOverrides_GlobalActionsAreBindable(t *testing.T) {
 func TestMergeOverrides_SearchesAreBindable(t *testing.T) {
 	merged, warns := keys.MergeOverrides(keys.DefaultKeyMap(), map[string]map[string][]string{
 		"global":   {"chat_search": {"F"}, "message_search_all": {"g s"}},
-		"chat":     {"message_search": {"S"}},
+		"chat":     {"message_search": {"W"}},
 		"chatlist": {"search": {"s"}},
 		"search":   {"toggle_scope": {"ctrl+t"}},
 	})
 	assert.Empty(t, warns)
 	assert.Equal(t, keys.ActionChatSearch, merged.Resolve(keys.ContextGlobal, "F"))
 	assert.Equal(t, keys.ActionMessageSearchAll, merged.Resolve(keys.ContextGlobal, "g s"))
-	assert.Equal(t, keys.ActionMessageSearch, merged.Resolve(keys.ContextChat, "S"))
+	assert.Equal(t, keys.ActionMessageSearch, merged.Resolve(keys.ContextChat, "W"))
 	assert.Equal(t, keys.ActionSearch, merged.Resolve(keys.ContextChatList, "s"))
 	assert.Equal(t, keys.ActionToggleScope, merged.Resolve(keys.ContextSearch, "ctrl+t"))
 }

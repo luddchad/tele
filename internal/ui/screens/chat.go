@@ -533,6 +533,15 @@ func (m *ChatModel) SelectedGroupMedia() []components.GroupMediaRef {
 func (m *ChatModel) SelectedMessageIsOut() bool     { return m.msgList.SelectedMessageIsOut() }
 func (m *ChatModel) SelectedMessageIsService() bool { return m.msgList.SelectedMessageIsService() }
 func (m *ChatModel) SelectedMessageSenderID() int64 { return m.msgList.SelectedMessageSenderID() }
+func (m *ChatModel) SelectedMessageHasSpoiler() bool {
+	return m.msgList.SelectedMessageHasSpoiler()
+}
+func (m *ChatModel) SelectedMessageSpoilerRevealed() bool {
+	return m.msgList.SelectedMessageSpoilerRevealed()
+}
+func (m *ChatModel) ToggleSelectedSpoiler() (bool, bool) {
+	return m.msgList.ToggleSpoiler(m.msgList.SelectedMessageID())
+}
 
 // PeerUserID is the person on the other side of an open private chat, 0 for a
 // group, a channel or no chat. It is the chat-header entry point to a profile.

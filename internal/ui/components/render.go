@@ -38,10 +38,10 @@ func isSelfMention(typ string, userID int64, visible string) bool {
 }
 
 // isKnownEntity reports whether typ is a rendered inline entity. Unknown types
-// (spoiler, blockquote, custom_emoji, …) pass through as plain text.
+// (custom_emoji, …) pass through as plain text.
 func isKnownEntity(typ string) bool {
 	switch typ {
-	case "bold", "italic", "code", "pre", "underline", "strike",
+	case "bold", "italic", "code", "pre", "underline", "strike", "spoiler", "blockquote",
 		"text_url", "url", "email", "phone", "bank_card",
 		"mention", "mention_name", "hashtag", "cashtag", "bot_command":
 		return true
@@ -63,6 +63,8 @@ func applyEntityStyle(s lipgloss.Style, typ string) lipgloss.Style {
 		return s.Underline(true)
 	case "strike":
 		return s.Strikethrough(true)
+	case "blockquote":
+		return s.Foreground(theme.T().TextMuted).Italic(true)
 	case "text_url":
 		return s.Foreground(theme.T().MarkupLink).Underline(true)
 	case "url", "email", "phone", "bank_card":
@@ -73,22 +75,33 @@ func applyEntityStyle(s lipgloss.Style, typ string) lipgloss.Style {
 	return s
 }
 
-// RenderEntities applies lipgloss styles to text according to Telegram
-// MessageEntity offsets. Offsets and lengths are in UTF-16 code units. The text
-// is swept over rune boundaries: each run accumulates every active entity's
-// style into one combined lipgloss.Style, so overlapping/nested entities compose
-// correctly. text_url runs are additionally wrapped in an OSC 8 hyperlink.
-// Unknown types pass through as plain text.
-func RenderEntities(text string, entities []domain.MessageEntity) string {
-	return renderEntities(text, entities, theme.S().Body)
+func maskSpoilerText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' {
+			return '\n'
+		}
+		return '░'
+	}, s)
 }
 
-// renderEntities is RenderEntities with the run base style given explicitly. The
-// base is what a run with no entity of its own is painted with, and the layer
-// entity styles are applied on top of. Rich-message blocks call it with a
-// heading, quote or code style as the base; classic messages always use the body
-// style.
+// RenderEntities applies lipgloss styles to text according to Telegram
+// MessageEntity offsets. Spoilers are masked by default.
+func RenderEntities(text string, entities []domain.MessageEntity) string {
+	return renderEntitiesWithOptions(text, entities, theme.S().Body, false)
+}
+
+// RenderEntitiesWithOptions applies lipgloss styles to text, revealing or
+// masking spoiler entities according to revealSpoilers.
+func RenderEntitiesWithOptions(text string, entities []domain.MessageEntity, revealSpoilers bool) string {
+	return renderEntitiesWithOptions(text, entities, theme.S().Body, revealSpoilers)
+}
+
+// renderEntities is RenderEntities with the run base style given explicitly.
 func renderEntities(text string, entities []domain.MessageEntity, base lipgloss.Style) string {
+	return renderEntitiesWithOptions(text, entities, base, false)
+}
+
+func renderEntitiesWithOptions(text string, entities []domain.MessageEntity, base lipgloss.Style, revealSpoilers bool) string {
 	// The two short circuits go through the body style rather than returning the
 	// text raw. Most messages carry no entity at all, so this is the ordinary
 	// path, not a corner: returning raw text here left the body of nearly every
@@ -154,10 +167,16 @@ func renderEntities(text string, entities []domain.MessageEntity, base lipgloss.
 		style := base
 		styled := false
 		self := false
+		spoiler := false
 		linkURL := ""
 		linkID := 0
 		for idx, s := range spans {
 			if s.start <= lo && hi <= s.end {
+				if s.typ == "spoiler" {
+					spoiler = true
+					styled = true
+					continue
+				}
 				style = applyEntityStyle(style, s.typ)
 				styled = true
 				if s.url != "" && (s.typ == "text_url" || s.typ == "url" || s.typ == "email") {
@@ -170,6 +189,16 @@ func renderEntities(text string, entities []domain.MessageEntity, base lipgloss.
 			}
 		}
 		segment := string(runes[lo:hi])
+		if spoiler {
+			if !revealSpoilers {
+				segment = maskSpoilerText(segment)
+				style = base.Foreground(theme.T().TextDim).Background(theme.T().SurfaceCode)
+				self = false
+				linkURL = ""
+			} else {
+				style = style.Background(theme.T().SurfaceCode)
+			}
+		}
 		switch {
 		case self:
 			segment = renderPerLine(theme.S().SelfMention, segment)

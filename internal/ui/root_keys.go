@@ -549,6 +549,19 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if action == keys.ActionToggleSpoiler && m.focus == FocusChat {
+		if toggled, revealed := m.chat.ToggleSelectedSpoiler(); toggled {
+			if revealed {
+				m.statusBar.SetStatus("Spoiler revealed")
+			} else {
+				m.statusBar.SetStatus("Spoiler hidden")
+			}
+		} else {
+			m.statusBar.SetStatus("No spoiler in selected message")
+		}
+		return m, nil
+	}
+
 	if action == keys.ActionJumpPinned && m.focus == FocusChat {
 		return m.handleJumpPinned()
 	}
@@ -587,6 +600,9 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				openTargets := m.chat.SelectedMessageOpenTargets()
 				senderID := m.chat.SelectedMessageSenderID()
 				m.contextMenu = components.NewContextMenu(msgID, isOut, senderID, replyToMsgID, mediaKind, hasMedia, hasText, openTargets, m.keyMap)
+				if m.chat.SelectedMessageHasSpoiler() {
+					m.contextMenu.SetSpoiler(true, m.chat.SelectedMessageSpoilerRevealed())
+				}
 			}
 		}
 		return m, nil

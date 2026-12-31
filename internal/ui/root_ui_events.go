@@ -190,6 +190,17 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		m.contextMenu = nil
 		return m, m.activateEdit(msg.MsgID)
 
+	case components.ToggleSpoilerRequest:
+		m.contextMenu = nil
+		if toggled, revealed := m.chat.ToggleSelectedSpoiler(); toggled {
+			if revealed {
+				m.statusBar.SetStatus("Spoiler revealed")
+			} else {
+				m.statusBar.SetStatus("Spoiler hidden")
+			}
+		}
+		return m, nil
+
 	case components.CloseContextMenuMsg:
 		m.contextMenu = nil
 		m.chatMenu = nil

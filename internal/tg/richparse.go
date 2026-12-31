@@ -308,7 +308,7 @@ func convertRichText(rt tg.RichTextClass) domain.RichText {
 	case *tg.TextCustomEmoji:
 		return domain.RichText{Kind: domain.RichTextCustomEmoji, DocumentID: v.DocumentID, Alt: v.Alt}
 	case *tg.TextSpoiler:
-		return convertRichText(v.Text)
+		return styled(domain.RichTextSpoiler, v.Text)
 	case *tg.TextMention:
 		return styled(domain.RichTextMention, v.Text)
 	case *tg.TextMentionName:

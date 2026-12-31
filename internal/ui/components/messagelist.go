@@ -73,6 +73,9 @@ type MessageList struct {
 	highlightStep    int
 	highlightKind    HighlightKind
 
+	// revealedSpoilers tracks message IDs whose spoiler entities are temporarily revealed.
+	revealedSpoilers map[int]bool
+
 	// heightCache memoizes itemHeight by item index. Measuring a message's
 	// rendered height runs a full word-wrap (RenderEntities + lipgloss), and
 	// ScrollInfo/positionAtBottom/View recompute every item's height several
@@ -115,6 +118,45 @@ func (ml *MessageList) overlayLabelFor(msg domain.Message) string {
 		return ml.gifLoadingSpinner + " GIF"
 	}
 	return base
+}
+
+// MessageHasSpoiler reports whether msg contains any spoiler entity.
+func MessageHasSpoiler(msg domain.Message) bool {
+	for _, e := range msg.Entities {
+		if e.Type == "spoiler" && e.Length > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// IsSpoilerRevealed reports whether spoilers in msgID are currently revealed.
+func (ml *MessageList) IsSpoilerRevealed(msgID int) bool {
+	return ml.revealedSpoilers != nil && ml.revealedSpoilers[msgID]
+}
+
+// HasSpoiler reports whether msgID contains any spoiler entity.
+func (ml *MessageList) HasSpoiler(msgID int) bool {
+	msg := ml.findMessage(msgID)
+	return msg != nil && MessageHasSpoiler(*msg)
+}
+
+// ToggleSpoiler toggles spoiler visibility for msgID and returns (toggled, revealed).
+func (ml *MessageList) ToggleSpoiler(msgID int) (bool, bool) {
+	if !ml.HasSpoiler(msgID) {
+		return false, false
+	}
+	if ml.revealedSpoilers == nil {
+		ml.revealedSpoilers = make(map[int]bool)
+	}
+	next := !ml.revealedSpoilers[msgID]
+	if next {
+		ml.revealedSpoilers[msgID] = true
+	} else {
+		delete(ml.revealedSpoilers, msgID)
+	}
+	ml.invalidateHeights()
+	return true, next
 }
 
 // defaultImageCacheCap bounds the message list's own image cache before the

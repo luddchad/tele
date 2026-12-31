@@ -377,6 +377,10 @@ func convertToTGEntities(es []domain.MessageEntity) []tg.MessageEntityClass {
 			out = append(out, &tg.MessageEntityStrike{Offset: e.Offset, Length: e.Length})
 		case "underline":
 			out = append(out, &tg.MessageEntityUnderline{Offset: e.Offset, Length: e.Length})
+		case "spoiler":
+			out = append(out, &tg.MessageEntitySpoiler{Offset: e.Offset, Length: e.Length})
+		case "blockquote":
+			out = append(out, &tg.MessageEntityBlockquote{Offset: e.Offset, Length: e.Length})
 		case "code":
 			out = append(out, &tg.MessageEntityCode{Offset: e.Offset, Length: e.Length})
 		case "pre":

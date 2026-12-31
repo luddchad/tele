@@ -222,3 +222,32 @@ func TestParseLinkTextIsParsed(t *testing.T) {
 	assert.Equal(t, "text_url", ents[1].Type)
 	assert.Equal(t, 13, ents[1].Length)
 }
+
+func TestParseSpoiler(t *testing.T) {
+	text, ents := markup.Parse("watch out ||secret|| here")
+	assert.Equal(t, "watch out secret here", text)
+	require.Len(t, ents, 1)
+	assert.Equal(t, "spoiler", ents[0].Type)
+	assert.Equal(t, 10, ents[0].Offset)
+	assert.Equal(t, 6, ents[0].Length)
+}
+
+func TestParseSingleAsteriskItalic(t *testing.T) {
+	text, ents := markup.Parse("this is *italic* and **bold** and 2 * 3")
+	assert.Equal(t, "this is italic and bold and 2 * 3", text)
+	require.Len(t, ents, 2)
+	assert.Equal(t, "italic", ents[0].Type)
+	assert.Equal(t, 8, ents[0].Offset)
+	assert.Equal(t, 6, ents[0].Length)
+	assert.Equal(t, "bold", ents[1].Type)
+}
+
+func TestParseBlockquote(t *testing.T) {
+	text, ents := markup.Parse("intro\n> first **bold**\n> second\noutro")
+	assert.Equal(t, "intro\nfirst bold\nsecond\noutro", text)
+	require.Len(t, ents, 2)
+	assert.Equal(t, "bold", ents[0].Type)
+	assert.Equal(t, "blockquote", ents[1].Type)
+	assert.Equal(t, 6, ents[1].Offset)
+	assert.Equal(t, 17, ents[1].Length)
+}

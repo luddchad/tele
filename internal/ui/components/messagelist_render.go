@@ -457,7 +457,7 @@ func (ml *MessageList) bubbleContentLinesWithButtons(msg domain.Message, m bubbl
 			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+row+theme.Pad(1)+bs.Render(b.Right))
 		}
 	case msg.Text != "":
-		rendered := RenderEntities(msg.Text, msg.Entities)
+		rendered := RenderEntitiesWithOptions(msg.Text, msg.Entities, ml.IsSpoilerRevealed(msg.ID))
 		// canvas:ok this style only breaks lines. The text arrives painted run by
 		// run from RenderEntities, and giving the wrapper a background would drop
 		// it at the first reset inside the very text it is wrapping. Its own

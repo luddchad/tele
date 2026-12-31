@@ -73,6 +73,11 @@ type DownloadFileRequest struct{}
 // copyable text. The root copies the currently selected message's text.
 type CopyMsgRequest struct{}
 
+// ToggleSpoilerRequest is emitted when the user toggles spoiler visibility.
+type ToggleSpoilerRequest struct {
+	MsgID int
+}
+
 // CopySelectionRequest is emitted when the user picks a copy from the menu of a
 // Visual mode selection.
 type CopySelectionRequest struct {
@@ -118,7 +123,9 @@ type ContextMenu struct {
 	selection bool
 	// service marks a service message's menu, which offers only what a
 	// service message allows (#344).
-	service bool
+	service         bool
+	hasSpoiler      bool
+	spoilerRevealed bool
 }
 
 // NewContextMenu builds the chat message context menu. mediaKind is the kind of
@@ -162,6 +169,13 @@ func NewServiceContextMenu(msgID int, senderID int64, km keys.KeyMap) *ContextMe
 	return cm
 }
 
+// SetSpoiler adds a "Reveal spoiler" / "Hide spoiler" action to the menu.
+func (cm *ContextMenu) SetSpoiler(has, revealed bool) {
+	cm.hasSpoiler = has
+	cm.spoilerRevealed = revealed
+	cm.setItems(cm.mainMenu())
+}
+
 // mainMenu is the menu's first level, the one Esc returns to from the delete
 // choice.
 func (cm *ContextMenu) mainMenu() []menuItem {
@@ -172,7 +186,19 @@ func (cm *ContextMenu) mainMenu() []menuItem {
 		}
 		return append(items, menuItem{label: "Delete", action: keys.ActionDelete})
 	}
-	return mainItems(cm.isOut, cm.senderID != 0, cm.replyToMsgID != 0, cm.mediaKind, cm.hasMedia, cm.hasText, cm.openTargets)
+	items := mainItems(cm.isOut, cm.senderID != 0, cm.replyToMsgID != 0, cm.mediaKind, cm.hasMedia, cm.hasText, cm.openTargets)
+	if cm.hasSpoiler {
+		label := "Reveal spoiler"
+		if cm.spoilerRevealed {
+			label = "Hide spoiler"
+		}
+		insertAt := len(items) - 1
+		if insertAt < 0 {
+			insertAt = 0
+		}
+		items = append(items[:insertAt], append([]menuItem{{label: label, action: keys.ActionToggleSpoiler}}, items[insertAt:]...)...)
+	}
+	return items
 }
 
 // NewOutboxContextMenu builds the menu for a queued send. Two items, because an
@@ -424,6 +450,9 @@ func (cm *ContextMenu) execute() (*ContextMenu, tea.Cmd) {
 		return nil, func() tea.Msg { return DownloadFileRequest{} }
 	case keys.ActionCopyMessage:
 		return nil, func() tea.Msg { return CopyMsgRequest{} }
+	case keys.ActionToggleSpoiler:
+		msgID := cm.msgID
+		return nil, func() tea.Msg { return ToggleSpoilerRequest{MsgID: msgID} }
 	case keys.ActionPlayVoice:
 		return nil, func() tea.Msg { return PlayVoiceRequest{} }
 	case keys.ActionShowProfile:
