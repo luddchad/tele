@@ -110,6 +110,10 @@ func (m *mockClient) GetMessageDetails(_ context.Context, peer domain.Peer, msgI
 	return domain.MessageDetails{ChatID: peer.ID, MsgID: msgID}, nil
 }
 
+func (m *mockClient) SearchMedia(_ context.Context, _ domain.Peer, _ int, _ domain.MediaFilter, _ int, _ int) (internaltg.FoundMessages, error) {
+	return internaltg.FoundMessages{}, nil
+}
+
 func (m *mockClient) GetUser(_ context.Context, _ internaltg.UserAddress) (internaltg.FullUser, error) {
 	return internaltg.FullUser{}, nil
 }

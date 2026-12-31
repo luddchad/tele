@@ -38,6 +38,11 @@ type OpenChatInfoRequest struct {
 	ChatID int64
 	Title  string
 }
+type OpenSharedMediaRequest struct {
+	ChatID  int64
+	TopicID int
+	Title   string
+}
 
 type chatMenuState int
 
@@ -149,6 +154,7 @@ func (cm *ChatContextMenu) mainItems() []menuItem {
 	} else {
 		items = append(items, menuItem{label: "Chat info", action: keys.ActionShowChatInfo})
 	}
+	items = append(items, menuItem{label: "Shared media", action: keys.ActionSharedMedia})
 	return items
 }
 
@@ -274,6 +280,9 @@ func (cm *ChatContextMenu) execute() (*ChatContextMenu, tea.Cmd) {
 	case keys.ActionShowChatInfo:
 		title := cm.chat.Title
 		return nil, func() tea.Msg { return OpenChatInfoRequest{ChatID: chatID, Title: title} }
+	case keys.ActionSharedMedia:
+		title := cm.chat.Title
+		return nil, func() tea.Msg { return OpenSharedMediaRequest{ChatID: chatID, TopicID: topicID, Title: title} }
 	case keys.ActionCancel:
 		return nil, func() tea.Msg { return CloseContextMenuMsg{} }
 	}

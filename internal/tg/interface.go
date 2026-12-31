@@ -53,6 +53,9 @@ type Client interface {
 	// the main list when peer is nil (#348), from after down; the zero position
 	// is the first page (#349).
 	SearchMessages(ctx context.Context, peer *domain.Peer, topicID int, text string, after SearchPosition, limit int) (FoundMessages, error)
+	// SearchMedia lists messages in peer (or one forum topic) matching filter,
+	// newest first, starting below offsetID (0 for the first page).
+	SearchMedia(ctx context.Context, peer domain.Peer, topicID int, filter domain.MediaFilter, offsetID int, limit int) (FoundMessages, error)
 	// GetPinnedMessages fetches up to limit pinned messages for peer (one topic
 	// of a forum when topicID is non-zero), newest first.
 	GetPinnedMessages(ctx context.Context, peer domain.Peer, topicID, limit int) ([]domain.Message, error)

@@ -496,6 +496,35 @@ type MessageDetails struct {
 	ReadByErr   string
 }
 
+// MediaFilter selects a category for the per-chat shared media browser.
+type MediaFilter int
+
+const (
+	MediaFilterPhotos MediaFilter = iota
+	MediaFilterVideos
+	MediaFilterFiles
+	MediaFilterLinks
+	MediaFilterVoice
+)
+
+// Label returns the tab label for a MediaFilter.
+func (f MediaFilter) Label() string {
+	switch f {
+	case MediaFilterPhotos:
+		return "Photos"
+	case MediaFilterVideos:
+		return "Videos"
+	case MediaFilterFiles:
+		return "Files"
+	case MediaFilterLinks:
+		return "Links"
+	case MediaFilterVoice:
+		return "Voice"
+	default:
+		return "Media"
+	}
+}
+
 // ShowsEdited reports whether the message carries the "edited" mark. Being
 // edited and being labelled as edited are two different facts: Telegram hides
 // the label on a reaction bump and on a bot rewriting its own message, and asks

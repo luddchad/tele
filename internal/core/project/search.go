@@ -37,3 +37,9 @@ type FoundMessage struct {
 	Topic   string
 	Private bool
 }
+
+// SharedMediaPage is one page of a chat's shared media / files / links / voice.
+type SharedMediaPage struct {
+	Messages     []domain.Message
+	NextOffsetID int
+}

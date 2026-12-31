@@ -504,6 +504,12 @@ func (a *Attachment) SearchMessages(ctx context.Context, scope project.SearchSco
 	})
 }
 
+func (a *Attachment) SharedMedia(ctx context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (project.SharedMediaPage, error) {
+		return s.SharedMedia(ctx, h, filter, offsetID, limit)
+	})
+}
+
 func (a *Attachment) PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error) {
 	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Message, error) {
 		return s.PinnedMessages(ctx, h)

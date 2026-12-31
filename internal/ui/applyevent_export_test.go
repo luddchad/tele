@@ -329,6 +329,13 @@ func (o *testOwner) GetMessageDetails(_ context.Context, chatID int64, msgID int
 	return domain.MessageDetails{ChatID: chatID, MsgID: msgID}, nil
 }
 
+func (o *testOwner) SharedMedia(_ context.Context, _ domain.HistoryKey, _ domain.MediaFilter, _ int, _ int) (project.SharedMediaPage, error) {
+	if o.cmdErr != nil {
+		return project.SharedMediaPage{}, o.cmdErr
+	}
+	return project.SharedMediaPage{}, nil
+}
+
 // KnownUser answers from the dialog, like the real owner, so a chat in the
 // store is enough for a test to open a profile on. knownUsers overrides it for
 // a person the store holds no chat for.

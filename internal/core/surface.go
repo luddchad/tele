@@ -105,6 +105,9 @@ type Surface interface {
 	// newest first (#348), one page from after down, and where the next page
 	// starts (#349).
 	SearchMessages(ctx context.Context, scope project.SearchScope, text string, after project.SearchPosition, limit int) (project.SearchPage, error)
+	// SharedMedia lists shared photos, videos, files, links, or voice notes
+	// for a chat or forum topic, newest first.
+	SharedMedia(ctx context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error)
 	// PinnedMessages returns the pinned messages of a chat or forum topic,
 	// newest first.
 	PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error)

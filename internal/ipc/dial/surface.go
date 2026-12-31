@@ -224,6 +224,10 @@ func (a *Attachment) SearchMessages(ctx context.Context, scope project.SearchSco
 	return ask[project.SearchPage](a, ctx, "SearchMessages", scope, text, after, limit)
 }
 
+func (a *Attachment) SharedMedia(ctx context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
+	return ask[project.SharedMediaPage](a, ctx, "SharedMedia", h, filter, offsetID, limit)
+}
+
 func (a *Attachment) PinnedMessages(ctx context.Context, h domain.HistoryKey) ([]domain.Message, error) {
 	return ask[[]domain.Message](a, ctx, "PinnedMessages", h)
 }

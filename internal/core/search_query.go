@@ -110,6 +110,28 @@ func (o *Owner) SearchMessages(ctx context.Context, scope project.SearchScope, t
 	return page, nil
 }
 
+// SharedMedia fetches one page of shared media / links / files / voice notes
+// for history h, newest first.
+func (o *Owner) SharedMedia(ctx context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
+	peer, err := o.peer(h.ChatID)
+	if err != nil {
+		return project.SharedMediaPage{}, err
+	}
+	found, err := o.client.SearchMedia(ctx, peer, h.TopicID, filter, offsetID, limit)
+	if err != nil {
+		return project.SharedMediaPage{}, err
+	}
+	page := project.SharedMediaPage{Messages: found.Messages}
+	if len(found.Messages) >= limit && len(found.Messages) > 0 {
+		page.NextOffsetID = found.Messages[len(found.Messages)-1].ID
+	}
+	return page, nil
+}
+
+func (s *seat) SharedMedia(ctx context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
+	return s.Owner.SharedMedia(ctx, h, filter, offsetID, limit)
+}
+
 // HistoryAround answers with up to limit messages of history h around id,
 // oldest first: the message itself, half the rest newer and the others older,
 // as Telegram gives them. A run of the store holding enough of them either side

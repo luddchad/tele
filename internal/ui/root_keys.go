@@ -289,6 +289,26 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.sharedMedia != nil {
+		h := m.sharedMedia.History()
+		newSM, res := m.sharedMedia.Update(msg)
+		if !res.Open {
+			m.sharedMedia = nil
+			if res.JumpMsgID != 0 {
+				return m.jumpToPinnedMsg(res.JumpMsgID)
+			}
+			return m, nil
+		}
+		m.sharedMedia = newSM
+		if res.OpenURL != "" {
+			return m, openURLCmd(res.OpenURL)
+		}
+		if res.NeedLoad {
+			return m, m.fetchSharedMediaCmd(m.sharedMediaSeq, h, res.Filter, res.OffsetID)
+		}
+		return m, nil
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -511,6 +531,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.pollModal = nil
 		m.chatInfo = nil
 		m.msgDetails = nil
+		m.sharedMedia = nil
 		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
@@ -595,6 +616,13 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if action == keys.ActionMessageDetails && m.focus == FocusChat {
 		if m.chat != nil && !m.chat.SelectedMessageIsService() {
 			return m.openMessageDetails(m.currentChatID, m.chat.SelectedMessageID())
+		}
+		return m, nil
+	}
+
+	if action == keys.ActionSharedMedia && m.focus == FocusChat {
+		if m.currentChatID != 0 {
+			return m.openSharedMedia(m.currentHistory(), "")
 		}
 		return m, nil
 	}

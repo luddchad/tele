@@ -58,6 +58,56 @@ func (c *GotdClient) SearchMessages(ctx context.Context, peer *domain.Peer, topi
 	return found, err
 }
 
+func mediaFilterToTG(f domain.MediaFilter) tg.MessagesFilterClass {
+	switch f {
+	case domain.MediaFilterPhotos:
+		return &tg.InputMessagesFilterPhotos{}
+	case domain.MediaFilterVideos:
+		return &tg.InputMessagesFilterVideo{}
+	case domain.MediaFilterFiles:
+		return &tg.InputMessagesFilterDocument{}
+	case domain.MediaFilterLinks:
+		return &tg.InputMessagesFilterURL{}
+	case domain.MediaFilterVoice:
+		return &tg.InputMessagesFilterVoice{}
+	default:
+		return &tg.InputMessagesFilterEmpty{}
+	}
+}
+
+// SearchMedia asks Telegram for messages matching a media filter in peer (or
+// one forum topic when topicID is non-zero), newest first.
+func (c *GotdClient) SearchMedia(ctx context.Context, peer domain.Peer, topicID int, filter domain.MediaFilter, offsetID int, limit int) (FoundMessages, error) {
+	api, err := c.acquireAPI()
+	if err != nil {
+		return FoundMessages{}, err
+	}
+	var found FoundMessages
+	err = WithRetry(ctx, func() error {
+		req := &tg.MessagesSearchRequest{
+			Peer:     peerToInput(peer),
+			Q:        "",
+			Filter:   mediaFilterToTG(filter),
+			OffsetID: offsetID,
+			Limit:    limit,
+		}
+		if topicID != 0 {
+			req.SetTopMsgID(topicID)
+		}
+		res, rerr := api.MessagesSearch(ctx, req)
+		if rerr != nil {
+			c.log.Error("shared media search failed", zap.Int64("peer_id", peer.ID), zap.Error(rerr))
+			return rerr
+		}
+		found = parseFound(res, false)
+		for _, m := range found.Messages {
+			c.senderNames.put(m.SenderID, m.SenderName)
+		}
+		return nil
+	})
+	return found, err
+}
+
 // GetHistoryAround fetches up to limit messages around id, oldest first: the
 // message itself, up to half the rest newer and the others older. With
 // topicID it is one topic of a forum. A message that is not there is simply

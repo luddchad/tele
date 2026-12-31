@@ -132,6 +132,8 @@ type RootModel struct {
 	chatInfoAsk      int
 	msgDetails       *components.MessageDetailsModal
 	msgDetailsAsk    int
+	sharedMedia      *components.SharedMediaModal
+	sharedMediaSeq   int
 	unreadMentionIDs []int
 	unreadMentionIdx int
 	unreadMentionSeq int
@@ -666,6 +668,10 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleMessageDetailsLoaded(msg)
 	case components.MessageDetailsRequest:
 		return m.openMessageDetails(m.currentChatID, msg.MsgID)
+	case sharedMediaLoadedMsg:
+		return m.handleSharedMediaLoaded(msg)
+	case components.OpenSharedMediaRequest:
+		return m.openSharedMedia(domain.HistoryKey{ChatID: msg.ChatID, TopicID: msg.TopicID}, msg.Title)
 	case components.OpenChatInfoRequest:
 		return m.openChatInfo(msg.ChatID, msg.Title, true)
 	case core.Typing:

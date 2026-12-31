@@ -248,6 +248,10 @@ func (r *recorder) GetMessageDetails(_ context.Context, chatID int64, msgID int)
 	err := r.took("GetMessageDetails", chatID, msgID)
 	return result[domain.MessageDetails](r, "GetMessageDetails", 0), err
 }
+func (r *recorder) SharedMedia(_ context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
+	err := r.took("SharedMedia", h, filter, offsetID, limit)
+	return result[project.SharedMediaPage](r, "SharedMedia", 0), err
+}
 func (r *recorder) KnownUser(_ context.Context, userID int64) (domain.User, bool, error) {
 	err := r.took("KnownUser", userID)
 	return result[domain.User](r, "KnownUser", 0), result[bool](r, "KnownUser", 1), err

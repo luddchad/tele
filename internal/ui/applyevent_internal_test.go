@@ -333,6 +333,14 @@ func (o *ownerStub) GetMessageDetails(_ context.Context, chatID int64, msgID int
 	return domain.MessageDetails{ChatID: chatID, MsgID: msgID}, nil
 }
 
+func (o *ownerStub) SharedMedia(_ context.Context, h domain.HistoryKey, _ domain.MediaFilter, _ int, _ int) (project.SharedMediaPage, error) {
+	o.calls = append(o.calls, cmdCall{name: "SharedMedia", chatID: h.ChatID})
+	if o.err != nil {
+		return project.SharedMediaPage{}, o.err
+	}
+	return project.SharedMediaPage{}, nil
+}
+
 // KnownUser mirrors the real owner: it answers from the dialog when the test
 // has not seeded a user of its own, so a chat in the store is enough to open a
 // profile on.

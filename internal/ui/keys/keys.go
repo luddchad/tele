@@ -138,6 +138,7 @@ func DefaultKeyMap() KeyMap {
 			"m":      ActionVisualMark,
 			"P":      ActionShowProfile,
 			"I":      ActionShowChatInfo,
+			"M":      ActionSharedMedia,
 			"v":      ActionOpenStickerPicker,
 		},
 		ContextComposer: {
@@ -195,6 +196,7 @@ func DefaultKeyMap() KeyMap {
 			"a":     ActionArchive,
 			"P":     ActionShowProfile,
 			"I":     ActionShowChatInfo,
+			"M":     ActionSharedMedia,
 		},
 		ContextFolderSubMenu: {
 			"j":     ActionDown,

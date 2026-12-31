@@ -79,6 +79,7 @@ const (
 	// a user id is in hand; the rest are the overlay's own.
 	ActionShowProfile  Action = "show_profile"
 	ActionShowChatInfo Action = "show_chat_info"
+	ActionSharedMedia  Action = "shared_media"
 	ActionOpenChat     Action = "open_chat"
 	ActionCopyUsername Action = "copy_username"
 )
