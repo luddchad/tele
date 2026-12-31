@@ -6,12 +6,28 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/sorokin-vladimir/tele/internal/app"
 	"github.com/sorokin-vladimir/tele/internal/hosting"
 )
 
 // runWindow is tele with no command: a window on the account, hosting it when
-// nobody else does.
+// nobody else does. Loops cleanly when the user switches accounts in-app.
 func runWindow(o options, themeCheck, themeDump optionalArg) error {
+	for {
+		err := runWindowOnce(o, themeCheck, themeDump)
+		var sw *app.SwitchAccountError
+		if errors.As(err, &sw) && sw.ConfigPath != "" {
+			o.cfgPath = sw.ConfigPath
+			o.only = nil
+			o.pick = false
+			o.showAll = false
+			continue
+		}
+		return err
+	}
+}
+
+func runWindowOnce(o options, themeCheck, themeDump optionalArg) error {
 	s, err := newSetup(o.cfgPath)
 	if err != nil {
 		return err

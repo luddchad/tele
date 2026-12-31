@@ -197,6 +197,9 @@ func (m RootModel) View() tea.View {
 		if m.comments != nil {
 			content = overlayCenter(dimBackground(content), m.comments.View(), m.width, m.height)
 		}
+		if m.accountSwitcher != nil {
+			content = overlayCenter(dimBackground(content), m.accountSwitcher.View(), m.width, m.height)
+		}
 		if m.videoPlayer != nil {
 			// Overlay the modal over the chat using integer geometry (the chat's
 			// Kitty placeholders defeat lipgloss-based stamping).

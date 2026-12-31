@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/term"
 	"go.uber.org/zap"
 
+	"github.com/sorokin-vladimir/tele/internal/accounts"
 	"github.com/sorokin-vladimir/tele/internal/config"
 	"github.com/sorokin-vladimir/tele/internal/core"
 	"github.com/sorokin-vladimir/tele/internal/core/project"
@@ -44,6 +45,17 @@ type Attachment interface {
 	Lost() error
 }
 
+// SwitchAccountError signals that the user requested switching to another
+// account config file; the outer CLI loop closes the current session and
+// restarts on ConfigPath.
+type SwitchAccountError struct {
+	ConfigPath string
+}
+
+func (e *SwitchAccountError) Error() string {
+	return "switch account: " + e.ConfigPath
+}
+
 // ClientConfig is what a client is made from.
 type ClientConfig struct {
 	// Store is the config file the client reads its own settings from.
@@ -62,9 +74,11 @@ type ClientConfig struct {
 	ThemeWarnings []string
 	LogPath       string
 	Verbose       bool
-	OnlyQueries   []string
-	PickOnStart   bool
-	ShowAll       bool
+	OnlyQueries      []string
+	PickOnStart      bool
+	ShowAll          bool
+	ConfigPath       string
+	DiscoverAccounts func() []accounts.AccountEntry
 }
 
 // Client draws the account its host is running, one account after another,
@@ -152,6 +166,9 @@ func (c *Client) Run() error {
 		if delSeq := shell.DeleteAllKittySeq(); delSeq != "" {
 			_, _ = fmt.Fprint(os.Stdout, delSeq)
 		}
+		if swPath := shell.SwitchAccountPath(); swPath != "" {
+			return &SwitchAccountError{ConfigPath: swPath}
+		}
 	}
 
 	// Leave something in the scrollback: which build ran, as whom, and where to
@@ -198,6 +215,9 @@ func (c *Client) buildRoot(ctx context.Context, first bool) ui.RootModel {
 	}
 	if c.c.PickOnStart && first {
 		root = root.WithOpenPickerOnStart(true)
+	}
+	if c.c.ConfigPath != "" && c.c.DiscoverAccounts != nil {
+		root = root.WithAccountSwitcher(c.c.ConfigPath, c.c.DiscoverAccounts)
 	}
 	root.SetLoginModel(screens.NewLoginModel())
 	root.SetTmpDir(c.nextScreenDir())

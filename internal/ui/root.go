@@ -10,6 +10,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/sorokin-vladimir/tele/internal/audio"
+	"github.com/sorokin-vladimir/tele/internal/accounts"
 	"github.com/sorokin-vladimir/tele/internal/config"
 	"github.com/sorokin-vladimir/tele/internal/core"
 	"github.com/sorokin-vladimir/tele/internal/core/project"
@@ -134,8 +135,12 @@ type RootModel struct {
 	msgDetailsAsk    int
 	sharedMedia      *components.SharedMediaModal
 	sharedMediaSeq   int
-	comments         *components.CommentsModal
-	commentsSeq      int
+	comments          *components.CommentsModal
+	commentsSeq       int
+	accountSwitcher   *components.AccountSwitcher
+	activeCfgPath     string
+	discoverAccounts  func() []accounts.AccountEntry
+	switchAccountPath string
 	unreadMentionIDs []int
 	unreadMentionIdx int
 	unreadMentionSeq int

@@ -65,6 +65,8 @@ func DefaultKeyMap() KeyMap {
 			"right":  ActionFocusNext,
 			"z":      ActionToggleSidebar,
 			"ctrl+f": ActionPickChats,
+			"ctrl+a": ActionSwitchAccount,
+			"g a":    ActionSwitchAccount,
 			"ctrl+c": ActionQuit,
 			"ctrl+q": ActionQuit,
 			"q":      ActionQuit,

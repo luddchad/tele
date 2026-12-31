@@ -39,6 +39,7 @@ type StatusBar struct {
 	hostAway      string
 	visualHasGaps bool
 	hasButtons    bool
+	accountLabel  string
 }
 
 func NewStatusBar(width int) *StatusBar {
@@ -59,6 +60,7 @@ func (sb *StatusBar) SetVersion(v string)      { sb.version = v }
 
 func (sb *StatusBar) SetVisualHasGaps(v bool) { sb.visualHasGaps = v }
 func (sb *StatusBar) SetHasButtons(v bool)    { sb.hasButtons = v }
+func (sb *StatusBar) SetAccountLabel(s string) { sb.accountLabel = s }
 
 // SetThrottle shows s after the host's absence until it is set to "".
 func (sb *StatusBar) SetThrottle(s string) { sb.throttle = s }
@@ -121,6 +123,9 @@ func (sb *StatusBar) View() string {
 	}
 
 	segs := []string{modeStyle.Render(label)}
+	if sb.accountLabel != "" {
+		segs = append(segs, theme.S().Bar.Render("["+sb.accountLabel+"]"))
+	}
 
 	// First after the mode, because it explains why nothing else on screen is
 	// moving. In the bar's own colours: the theme's warning colour is chosen

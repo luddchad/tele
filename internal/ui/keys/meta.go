@@ -56,6 +56,7 @@ var defaultLabels = map[Action]Label{
 	ActionFocusNext:     {Short: "next pane"},
 	ActionToggleSidebar: {Short: "sidebar", Long: "toggle folders & chats sidebar"},
 	ActionPickChats:     {Short: "filter", Long: "pick visible chats"},
+	ActionSwitchAccount: {Short: "accounts", Long: "switch between configured accounts"},
 	ActionQuit:          {Short: "quit"},
 	ActionDismissToast:  {Short: "dismiss", Long: "dismiss toast"},
 	ActionShowHelp:      {Short: "help", Long: "keyboard shortcuts"},

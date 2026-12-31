@@ -54,6 +54,9 @@ func (s Shell) View() tea.View { return s.root.View() }
 // Unsent is what was being typed when the host was lost, empty otherwise.
 func (s Shell) Unsent() string { return s.root.Unsent() }
 
+// SwitchAccountPath returns the config path selected for switching accounts, or "".
+func (s Shell) SwitchAccountPath() string { return s.root.SwitchAccountPath() }
+
 // DeleteAllKittySeq returns the Kitty delete sequence for all live placements
 // held by the current model, so Client.Run can clean up terminal memory on exit.
 func (s Shell) DeleteAllKittySeq() string { return s.root.deleteAllKittySeq() }

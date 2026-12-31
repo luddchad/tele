@@ -13,6 +13,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/sorokin-vladimir/tele/internal/accounts"
 	"github.com/sorokin-vladimir/tele/internal/accountstate"
 	"github.com/sorokin-vladimir/tele/internal/app"
 	"github.com/sorokin-vladimir/tele/internal/appkey"
@@ -252,6 +253,12 @@ func (r run) runClient(att *dial.Attachment, role app.ClientConfig) error {
 	role.OnlyQueries = r.only
 	role.PickOnStart = r.pick
 	role.ShowAll = r.showAll
+	role.ConfigPath = r.cfgPath
+	cfgPath := r.cfgPath
+	role.DiscoverAccounts = func() []accounts.AccountEntry {
+		baseStateDir, _ := stateDirPath(appName)
+		return accounts.Discover(cfgPath, baseStateDir)
+	}
 	if err := app.NewClient(role).Run(); err != nil {
 		return fmt.Errorf("error: %w", err)
 	}

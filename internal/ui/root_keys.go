@@ -42,6 +42,9 @@ func (m RootModel) globalAction(action keys.Action) (tea.Model, tea.Cmd, bool) {
 	case keys.ActionPickChats:
 		next, cmd := m.openChatPicker()
 		return next, cmd, true
+	case keys.ActionSwitchAccount:
+		next, cmd := m.openAccountSwitcher()
+		return next, cmd, true
 	case keys.ActionToggleSidebar:
 		m.sidebarHidden = !m.sidebarHidden
 		var cmds []tea.Cmd
@@ -313,6 +316,20 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		newCM, res := m.comments.Update(msg)
 		m.comments = newCM
 		return m.handleCommentsResult(res)
+	}
+
+	if m.accountSwitcher != nil {
+		newAS, res := m.accountSwitcher.Update(msg)
+		if !res.Open {
+			m.accountSwitcher = nil
+			if res.SwitchTo != "" {
+				m.switchAccountPath = res.SwitchTo
+				return m, tea.Quit
+			}
+			return m, nil
+		}
+		m.accountSwitcher = newAS
+		return m, nil
 	}
 
 	// While the file picker is open it owns all keys.
