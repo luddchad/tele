@@ -10,11 +10,11 @@ import (
 func TestMergeOverrides_ReplaceRemovesDefaultKeys(t *testing.T) {
 	base := keys.DefaultKeyMap()
 	merged, warns := keys.MergeOverrides(base, map[string]map[string][]string{
-		"chat": {"reply": {"R"}},
+		"chat": {"reply": {"K"}},
 	})
 	assert.Empty(t, warns)
 	// New key resolves to reply.
-	assert.Equal(t, keys.ActionReply, merged.Resolve(keys.ContextChat, "R"))
+	assert.Equal(t, keys.ActionReply, merged.Resolve(keys.ContextChat, "K"))
 	// Default "r" no longer maps to reply (replace semantics).
 	assert.NotEqual(t, keys.ActionReply, merged.Resolve(keys.ContextChat, "r"))
 }
@@ -22,7 +22,7 @@ func TestMergeOverrides_ReplaceRemovesDefaultKeys(t *testing.T) {
 func TestMergeOverrides_UnmentionedActionsKeepDefaults(t *testing.T) {
 	base := keys.DefaultKeyMap()
 	merged, _ := keys.MergeOverrides(base, map[string]map[string][]string{
-		"chat": {"reply": {"R"}},
+		"chat": {"reply": {"K"}},
 	})
 	assert.Equal(t, keys.ActionEdit, merged.Resolve(keys.ContextChat, "e"))
 }

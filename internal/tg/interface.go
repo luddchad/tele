@@ -88,6 +88,9 @@ type Client interface {
 	// GetChatInfo fetches metadata (description, counts, invite link, members)
 	// for a group, supergroup, or channel.
 	GetChatInfo(ctx context.Context, peer domain.Peer) (domain.ChatInfo, error)
+	// GetMessageDetails fetches the list of peers who reacted to msgID and,
+	// for groups/supergroups, who read it.
+	GetMessageDetails(ctx context.Context, peer domain.Peer, msgID int, isOut bool) (domain.MessageDetails, error)
 	// GetUser fetches a user's full profile. The address carries how the person
 	// is reachable — a stored access hash, or a message they wrote — because a
 	// user met only in a group has no hash anywhere on this account (#222).

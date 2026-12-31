@@ -56,7 +56,7 @@ var actionDisplayOrder = []keys.Action{
 	keys.ActionInsert, keys.ActionNormal, keys.ActionConfirm,
 	keys.ActionChatSearch, keys.ActionSearch, keys.ActionMessageSearch, keys.ActionMessageSearchAll,
 	keys.ActionToggleScope, keys.ActionOpenContextMenu,
-	keys.ActionReply, keys.ActionReact, keys.ActionOpenStickerPicker, keys.ActionEdit, keys.ActionForward,
+	keys.ActionReply, keys.ActionReact, keys.ActionMessageDetails, keys.ActionOpenStickerPicker, keys.ActionEdit, keys.ActionForward,
 	keys.ActionCopyMessage, keys.ActionToggleSpoiler, keys.ActionVisualSelect, keys.ActionVisualMark, keys.ActionCopyWithNames,
 	keys.ActionOpenInViewer, keys.ActionOpenExternal,
 	keys.ActionPlayVoice, keys.ActionDownloadFile, keys.ActionJumpToOriginal,

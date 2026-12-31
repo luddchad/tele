@@ -248,6 +248,10 @@ func (a *Attachment) GetChatInfo(ctx context.Context, chatID int64) (domain.Chat
 	return ask[domain.ChatInfo](a, ctx, "GetChatInfo", chatID)
 }
 
+func (a *Attachment) GetMessageDetails(ctx context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	return ask[domain.MessageDetails](a, ctx, "GetMessageDetails", chatID, msgID)
+}
+
 func (a *Attachment) KnownUser(ctx context.Context, userID int64) (domain.User, bool, error) {
 	return ask2[domain.User, bool](a, ctx, "KnownUser", userID)
 }

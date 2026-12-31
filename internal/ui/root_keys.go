@@ -276,6 +276,19 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handleChatInfoResult(res, chatID, title)
 	}
 
+	if m.msgDetails != nil {
+		newMD, res := m.msgDetails.Update(msg)
+		if !res.Open {
+			m.msgDetails = nil
+			if res.UserID != 0 {
+				return m.openProfile(res.UserID)
+			}
+			return m, nil
+		}
+		m.msgDetails = newMD
+		return m, nil
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -497,6 +510,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.pinnedSeq++
 		m.pollModal = nil
 		m.chatInfo = nil
+		m.msgDetails = nil
 		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
@@ -578,6 +592,13 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.handlePlayVoice()
 	}
 
+	if action == keys.ActionMessageDetails && m.focus == FocusChat {
+		if m.chat != nil && !m.chat.SelectedMessageIsService() {
+			return m.openMessageDetails(m.currentChatID, m.chat.SelectedMessageID())
+		}
+		return m, nil
+	}
+
 	if action == keys.ActionOpenContextMenu && m.focus == FocusChat {
 		if m.chat != nil {
 			// A queued send gets its own short menu: none of the message
@@ -600,6 +621,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				openTargets := m.chat.SelectedMessageOpenTargets()
 				senderID := m.chat.SelectedMessageSenderID()
 				m.contextMenu = components.NewContextMenu(msgID, isOut, senderID, replyToMsgID, mediaKind, hasMedia, hasText, openTargets, m.keyMap)
+				m.contextMenu.SetDetails(true)
 				if m.chat.SelectedMessageHasSpoiler() {
 					m.contextMenu.SetSpoiler(true, m.chat.SelectedMessageSpoilerRevealed())
 				}

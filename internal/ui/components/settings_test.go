@@ -233,13 +233,13 @@ func TestSettings_ListsEveryBindingNotOnlyTheOverridden(t *testing.T) {
 // config changed from what tele ships.
 func TestSettings_ShowsWhatAnOverriddenBindingUsedToBe(t *testing.T) {
 	km, warns := keys.MergeOverrides(keys.DefaultKeyMap(), map[string]map[string][]string{
-		"chat": {"reply": {"R"}},
+		"chat": {"reply": {"K"}},
 	})
 	require.Empty(t, warns)
 	m, _ := settingsOverlay(t, "", km)
 
 	row := find(t, m, "  reply")
-	assert.Contains(t, row, "R")
+	assert.Contains(t, row, "K")
 	assert.Contains(t, row, "was r")
 }
 
@@ -262,7 +262,7 @@ func TestSettings_MarksABindingThatHadNoDefault(t *testing.T) {
 // for what is bound now.
 func TestSettings_AgreesWithTheHelpScreenAboutABinding(t *testing.T) {
 	km, warns := keys.MergeOverrides(keys.DefaultKeyMap(), map[string]map[string][]string{
-		"chat": {"reply": {"R"}},
+		"chat": {"reply": {"K"}},
 	})
 	require.Empty(t, warns)
 
@@ -271,8 +271,8 @@ func TestSettings_AgreesWithTheHelpScreenAboutABinding(t *testing.T) {
 	// screen says, not what happens to be scrolled into view.
 	help := xansi.Strip(components.NewHelpModal(km, 100, 200).View())
 
-	assert.Contains(t, find(t, m, "  reply"), "R")
-	assert.Contains(t, help, "R", "the help screen shows the same key")
+	assert.Contains(t, find(t, m, "  reply"), "K")
+	assert.Contains(t, help, "K", "the help screen shows the same key")
 	assert.NotContains(t, find(t, m, "  reply"), " r ", "and neither shows the default as if it were current")
 }
 

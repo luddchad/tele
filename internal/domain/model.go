@@ -469,6 +469,33 @@ type ChatInfo struct {
 	Members      []ChatMember
 }
 
+// MessageReactionEntry represents one peer who reacted to a message.
+type MessageReactionEntry struct {
+	UserID   int64
+	Name     string
+	Username string
+	Emoji    string
+	Date     time.Time
+}
+
+// ReadReceipt represents one group member who read a message.
+type ReadReceipt struct {
+	UserID   int64
+	Name     string
+	Username string
+	Date     time.Time
+}
+
+// MessageDetails holds "who reacted" and "seen by" information for a message.
+type MessageDetails struct {
+	ChatID      int64
+	MsgID       int
+	Reactions   []MessageReactionEntry
+	TotalReacts int
+	ReadBy      []ReadReceipt
+	ReadByErr   string
+}
+
 // ShowsEdited reports whether the message carries the "edited" mark. Being
 // edited and being labelled as edited are two different facts: Telegram hides
 // the label on a reaction bump and on a bot rewriting its own message, and asks

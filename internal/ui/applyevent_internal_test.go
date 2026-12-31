@@ -325,6 +325,14 @@ func (o *ownerStub) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInf
 	return domain.ChatInfo{ChatID: chatID}, nil
 }
 
+func (o *ownerStub) GetMessageDetails(_ context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	o.calls = append(o.calls, cmdCall{name: "GetMessageDetails", chatID: chatID})
+	if o.err != nil {
+		return domain.MessageDetails{}, o.err
+	}
+	return domain.MessageDetails{ChatID: chatID, MsgID: msgID}, nil
+}
+
 // KnownUser mirrors the real owner: it answers from the dialog when the test
 // has not seeded a user of its own, so a chat in the store is enough to open a
 // profile on.

@@ -118,6 +118,8 @@ type Surface interface {
 	GetEmojiKeywords(ctx context.Context, langCode string) ([]domain.EmojiKeyword, error)
 	// GetChatInfo fetches metadata for a group, supergroup, or channel.
 	GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error)
+	// GetMessageDetails fetches who reacted to msgID and who read it.
+	GetMessageDetails(ctx context.Context, chatID int64, msgID int) (domain.MessageDetails, error)
 	// KnownUser answers from what the owner already holds, without asking
 	// Telegram, and a profile opens on it. GetUser completes it.
 	//

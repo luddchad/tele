@@ -46,6 +46,7 @@ const (
 	ActionCancel          Action = "cancel"
 	ActionReply             Action = "reply"
 	ActionReact             Action = "react"
+	ActionMessageDetails    Action = "message_details"
 	ActionOpenStickerPicker Action = "open_sticker_picker"
 	ActionEdit              Action = "edit"
 	ActionForward         Action = "forward"

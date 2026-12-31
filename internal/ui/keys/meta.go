@@ -72,6 +72,7 @@ var defaultLabels = map[Action]Label{
 	ActionOpenContextMenu:  {Short: "menu"},
 	ActionReply:             {Short: "reply"},
 	ActionReact:             {Short: "react"},
+	ActionMessageDetails:    {Short: "details", Long: "show who reacted and who read the message"},
 	ActionOpenStickerPicker: {Short: "stickers", Long: "browse and send a sticker"},
 	ActionEdit:              {Short: "edit"},
 	ActionForward:          {Short: "forward"},

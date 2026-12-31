@@ -87,6 +87,73 @@ func (o *Owner) GetParticipants(ctx context.Context, chatID int64) ([]domain.Cha
 	return members, nil
 }
 
+// GetChatInfo stub is in chat_info.go; GetMessageDetails fetches who reacted
+// to msgID and (for small groups/supergroups) who read it, enriching missing
+// read-receipt names from local state and one participant list fallback.
+func (o *Owner) GetMessageDetails(ctx context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	chat, ok := o.state.Store().GetChat(chatID)
+	if !ok {
+		return domain.MessageDetails{}, &telerr.Error{Kind: telerr.PeerNotFound, Op: "message details"}
+	}
+	isOut := false
+	for _, m := range o.state.Store().Messages(domain.HistoryKey{ChatID: chatID}) {
+		if m.ID == msgID {
+			isOut = m.IsOut
+			break
+		}
+	}
+	details, err := o.client.GetMessageDetails(ctx, chat.Peer, msgID, isOut)
+	if err != nil {
+		return domain.MessageDetails{}, err
+	}
+	details.ChatID = chatID
+	details.MsgID = msgID
+
+	needLookup := false
+	for i := range details.ReadBy {
+		if details.ReadBy[i].Name != "" && details.ReadBy[i].Username != "" {
+			continue
+		}
+		if u, ok := o.knownUser(details.ReadBy[i].UserID); ok {
+			if details.ReadBy[i].Name == "" {
+				details.ReadBy[i].Name = u.DisplayName()
+			}
+			if details.ReadBy[i].Username == "" {
+				details.ReadBy[i].Username = u.Username
+			}
+		}
+		if details.ReadBy[i].Name == "" {
+			needLookup = true
+		}
+	}
+	if needLookup && chat.Peer.IsGroup() {
+		if members, merr := o.client.GetParticipants(ctx, chat.Peer); merr == nil {
+			byID := make(map[int64]domain.ChatMember, len(members))
+			for _, m := range members {
+				if m.AccessHash != 0 {
+					o.state.RememberAddress(domain.Peer{ID: m.UserID, Type: domain.PeerUser, AccessHash: m.AccessHash})
+				}
+				byID[m.UserID] = m
+			}
+			for i := range details.ReadBy {
+				if mem, ok := byID[details.ReadBy[i].UserID]; ok {
+					if details.ReadBy[i].Name == "" && mem.DisplayName != "" {
+						details.ReadBy[i].Name = mem.DisplayName
+					}
+					if details.ReadBy[i].Username == "" {
+						details.ReadBy[i].Username = mem.Username
+					}
+				}
+			}
+		}
+	}
+	return details, nil
+}
+
+func (s *seat) GetMessageDetails(ctx context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	return s.Owner.GetMessageDetails(ctx, chatID, msgID)
+}
+
 // KnownUser answers who a user is from what the owner already holds, with no
 // round trip to Telegram. It is lossy on purpose: a client opens a profile on
 // this and lets GetUser complete it, so the name already on screen does not

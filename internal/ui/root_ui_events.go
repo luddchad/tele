@@ -86,6 +86,9 @@ func (m RootModel) updateUIMsg(msg tea.Msg) (RootModel, tea.Cmd) {
 		if m.chatInfo != nil {
 			m.chatInfo.SetSize(msg.Width, msg.Height)
 		}
+		if m.msgDetails != nil {
+			m.msgDetails.SetSize(msg.Width, msg.Height)
+		}
 		return m, tea.Batch(avatarCmd, m.retransmitOnColsChange())
 
 	case retransmitTickMsg:

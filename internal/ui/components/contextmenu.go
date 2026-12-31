@@ -78,6 +78,11 @@ type ToggleSpoilerRequest struct {
 	MsgID int
 }
 
+// MessageDetailsRequest is emitted when the user opens the reactions / seen-by modal.
+type MessageDetailsRequest struct {
+	MsgID int
+}
+
 // CopySelectionRequest is emitted when the user picks a copy from the menu of a
 // Visual mode selection.
 type CopySelectionRequest struct {
@@ -126,6 +131,7 @@ type ContextMenu struct {
 	service         bool
 	hasSpoiler      bool
 	spoilerRevealed bool
+	showDetails     bool
 }
 
 // NewContextMenu builds the chat message context menu. mediaKind is the kind of
@@ -176,6 +182,12 @@ func (cm *ContextMenu) SetSpoiler(has, revealed bool) {
 	cm.setItems(cm.mainMenu())
 }
 
+// SetDetails adds a "Reactions & seen by" action to the menu.
+func (cm *ContextMenu) SetDetails(show bool) {
+	cm.showDetails = show
+	cm.setItems(cm.mainMenu())
+}
+
 // mainMenu is the menu's first level, the one Esc returns to from the delete
 // choice.
 func (cm *ContextMenu) mainMenu() []menuItem {
@@ -187,16 +199,23 @@ func (cm *ContextMenu) mainMenu() []menuItem {
 		return append(items, menuItem{label: "Delete", action: keys.ActionDelete})
 	}
 	items := mainItems(cm.isOut, cm.senderID != 0, cm.replyToMsgID != 0, cm.mediaKind, cm.hasMedia, cm.hasText, cm.openTargets)
+	var extras []menuItem
 	if cm.hasSpoiler {
 		label := "Reveal spoiler"
 		if cm.spoilerRevealed {
 			label = "Hide spoiler"
 		}
+		extras = append(extras, menuItem{label: label, action: keys.ActionToggleSpoiler})
+	}
+	if cm.showDetails {
+		extras = append(extras, menuItem{label: "Reactions & seen by", action: keys.ActionMessageDetails})
+	}
+	if len(extras) > 0 {
 		insertAt := len(items) - 1
 		if insertAt < 0 {
 			insertAt = 0
 		}
-		items = append(items[:insertAt], append([]menuItem{{label: label, action: keys.ActionToggleSpoiler}}, items[insertAt:]...)...)
+		items = append(items[:insertAt], append(extras, items[insertAt:]...)...)
 	}
 	return items
 }
@@ -453,6 +472,9 @@ func (cm *ContextMenu) execute() (*ContextMenu, tea.Cmd) {
 	case keys.ActionToggleSpoiler:
 		msgID := cm.msgID
 		return nil, func() tea.Msg { return ToggleSpoilerRequest{MsgID: msgID} }
+	case keys.ActionMessageDetails:
+		msgID := cm.msgID
+		return nil, func() tea.Msg { return MessageDetailsRequest{MsgID: msgID} }
 	case keys.ActionPlayVoice:
 		return nil, func() tea.Msg { return PlayVoiceRequest{} }
 	case keys.ActionShowProfile:

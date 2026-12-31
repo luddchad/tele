@@ -244,6 +244,10 @@ func (r *recorder) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInfo
 	err := r.took("GetChatInfo", chatID)
 	return result[domain.ChatInfo](r, "GetChatInfo", 0), err
 }
+func (r *recorder) GetMessageDetails(_ context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	err := r.took("GetMessageDetails", chatID, msgID)
+	return result[domain.MessageDetails](r, "GetMessageDetails", 0), err
+}
 func (r *recorder) KnownUser(_ context.Context, userID int64) (domain.User, bool, error) {
 	err := r.took("KnownUser", userID)
 	return result[domain.User](r, "KnownUser", 0), result[bool](r, "KnownUser", 1), err

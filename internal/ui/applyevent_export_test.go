@@ -322,6 +322,13 @@ func (o *testOwner) GetChatInfo(_ context.Context, chatID int64) (domain.ChatInf
 	return domain.ChatInfo{ChatID: chatID}, nil
 }
 
+func (o *testOwner) GetMessageDetails(_ context.Context, chatID int64, msgID int) (domain.MessageDetails, error) {
+	if o.cmdErr != nil {
+		return domain.MessageDetails{}, o.cmdErr
+	}
+	return domain.MessageDetails{ChatID: chatID, MsgID: msgID}, nil
+}
+
 // KnownUser answers from the dialog, like the real owner, so a chat in the
 // store is enough for a test to open a profile on. knownUsers overrides it for
 // a person the store holds no chat for.

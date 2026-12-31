@@ -130,6 +130,8 @@ type RootModel struct {
 	pollModal        *components.PollModal
 	chatInfo         *components.ChatInfo
 	chatInfoAsk      int
+	msgDetails       *components.MessageDetailsModal
+	msgDetailsAsk    int
 	unreadMentionIDs []int
 	unreadMentionIdx int
 	unreadMentionSeq int
@@ -660,6 +662,10 @@ func (m RootModel) updateInner(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleUnreadMentionsLoaded(msg)
 	case chatInfoLoadedMsg:
 		return m.handleChatInfoLoaded(msg)
+	case msgDetailsLoadedMsg:
+		return m.handleMessageDetailsLoaded(msg)
+	case components.MessageDetailsRequest:
+		return m.openMessageDetails(m.currentChatID, msg.MsgID)
 	case components.OpenChatInfoRequest:
 		return m.openChatInfo(msg.ChatID, msg.Title, true)
 	case core.Typing:
