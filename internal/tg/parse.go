@@ -375,6 +375,10 @@ func convertWrittenMessage(msg *tg.Message, chatID int64) domain.Message {
 		out.Poll = convertPoll(pm)
 	}
 	out.ReplyToMsgID, out.TopicID = replyPlace(msg.ReplyTo)
+	if replies, ok := msg.GetReplies(); ok && replies.Comments {
+		out.CommentsEnabled = true
+		out.CommentCount = replies.Replies
+	}
 	// The two travel together and mean different things. edit_date is when the
 	// message was last edited; edit_hide is Telegram asking that it be shown as
 	// unmodified anyway, which it does for a reaction bump (#118) and for a bot

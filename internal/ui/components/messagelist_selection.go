@@ -104,6 +104,15 @@ func (ml *MessageList) SelectedMessageSpoilerRevealed() bool {
 	return msg != nil && ml.IsSpoilerRevealed(msg.ID)
 }
 
+// SelectedMessageComments reports whether the selected message has a channel comment thread.
+func (ml *MessageList) SelectedMessageComments() (enabled bool, count int) {
+	msg := ml.computeSelectedMsg()
+	if msg == nil || !msg.CommentsEnabled {
+		return false, 0
+	}
+	return true, msg.CommentCount
+}
+
 // SelectedMessageOpenTargets returns the openable targets (media + links) of the
 // selected message, in display order. For a collapsed album it enumerates every
 // media part. Empty when nothing is openable.

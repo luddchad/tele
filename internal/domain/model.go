@@ -426,6 +426,10 @@ type Message struct {
 	Buttons []BotButtonRow `json:"Buttons,omitempty"`
 	// Poll holds a poll or quiz attached to the message.
 	Poll *Poll `json:"Poll,omitempty"`
+	// CommentsEnabled is true when a channel post has a linked comment thread.
+	CommentsEnabled bool `json:"CommentsEnabled,omitempty"`
+	// CommentCount is the reported number of comments on a channel post.
+	CommentCount int `json:"CommentCount,omitempty"`
 	// LocalMedia describes the files of a queued media send. Set only on the
 	// bubble a client draws for an outbox entry; nil for real messages.
 	LocalMedia *LocalMedia
@@ -494,6 +498,16 @@ type MessageDetails struct {
 	TotalReacts int
 	ReadBy      []ReadReceipt
 	ReadByErr   string
+}
+
+// DiscussionThread holds a channel post's linked discussion supergroup thread.
+type DiscussionThread struct {
+	DiscussionChatID int64
+	DiscussionTitle  string
+	RootMsgID        int
+	RootPost         Message
+	Comments         []Message
+	HasMore          bool
 }
 
 // MediaFilter selects a category for the per-chat shared media browser.

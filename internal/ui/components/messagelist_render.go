@@ -1,6 +1,7 @@
 package components
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -224,6 +225,11 @@ func (ml *MessageList) measureBubbleWithStatus(msg domain.Message, statusOverrid
 	if len(msg.Buttons) > 0 {
 		if w := measureBotButtonsWidth(msg.Buttons, maxContentW); w > actualW {
 			actualW = w
+		}
+	}
+	if msg.CommentsEnabled {
+		if w := lipgloss.Width(commentPillText(msg.CommentCount)); w > actualW {
+			actualW = min(w, maxContentW)
 		}
 	}
 
@@ -494,8 +500,26 @@ func (ml *MessageList) bubbleContentLinesWithButtons(msg domain.Message, m bubbl
 			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+line+theme.Pad(1)+bs.Render(b.Right))
 		}
 	}
+	if msg.CommentsEnabled {
+		if len(sideLines) > 0 {
+			sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+renderButtonDivider(actualW)+theme.Pad(1)+bs.Render(b.Right))
+		}
+		pill := theme.S().OverlayHintAccent.Render(TruncateText(commentPillText(msg.CommentCount), actualW))
+		pill += theme.PadTo(lipgloss.Width(pill), actualW)
+		sideLines = append(sideLines, bs.Render(b.Left)+theme.Pad(1)+pill+theme.Pad(1)+bs.Render(b.Right))
+	}
 
 	return sideLines, spans, btnStart
+}
+
+func commentPillText(count int) string {
+	if count <= 0 {
+		return "💬 Leave a comment"
+	}
+	if count == 1 {
+		return "💬 1 comment"
+	}
+	return fmt.Sprintf("💬 %d comments", count)
 }
 
 // leadingIndicator builds the left margin an outgoing message is pushed across

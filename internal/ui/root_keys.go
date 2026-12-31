@@ -309,6 +309,12 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.comments != nil {
+		newCM, res := m.comments.Update(msg)
+		m.comments = newCM
+		return m.handleCommentsResult(res)
+	}
+
 	// While the file picker is open it owns all keys.
 	if m.filePicker != nil {
 		if keyStr == "ctrl+v" {
@@ -532,6 +538,7 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.chatInfo = nil
 		m.msgDetails = nil
 		m.sharedMedia = nil
+		m.comments = nil
 		m.resetUnreadMentions()
 		m.currentChatID, m.currentTopicID = 0, 0
 		if m.owner != nil {
@@ -627,6 +634,16 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if action == keys.ActionOpenComments && m.focus == FocusChat {
+		if m.chat != nil {
+			if ok, _ := m.chat.SelectedMessageComments(); ok {
+				return m.openComments(m.currentChatID, m.chat.SelectedMessageID())
+			}
+		}
+		m.statusBar.SetStatus("No comment thread on selected message")
+		return m, nil
+	}
+
 	if action == keys.ActionOpenContextMenu && m.focus == FocusChat {
 		if m.chat != nil {
 			// A queued send gets its own short menu: none of the message
@@ -650,6 +667,9 @@ func (m RootModel) handleMainKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				senderID := m.chat.SelectedMessageSenderID()
 				m.contextMenu = components.NewContextMenu(msgID, isOut, senderID, replyToMsgID, mediaKind, hasMedia, hasText, openTargets, m.keyMap)
 				m.contextMenu.SetDetails(true)
+				if ok, count := m.chat.SelectedMessageComments(); ok {
+					m.contextMenu.SetComments(true, count)
+				}
 				if m.chat.SelectedMessageHasSpoiler() {
 					m.contextMenu.SetSpoiler(true, m.chat.SelectedMessageSpoilerRevealed())
 				}

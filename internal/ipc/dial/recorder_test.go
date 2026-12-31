@@ -248,6 +248,18 @@ func (r *recorder) GetMessageDetails(_ context.Context, chatID int64, msgID int)
 	err := r.took("GetMessageDetails", chatID, msgID)
 	return result[domain.MessageDetails](r, "GetMessageDetails", 0), err
 }
+func (r *recorder) GetDiscussion(_ context.Context, chatID int64, msgID int, limit int) (domain.DiscussionThread, error) {
+	err := r.took("GetDiscussion", chatID, msgID, limit)
+	return result[domain.DiscussionThread](r, "GetDiscussion", 0), err
+}
+func (r *recorder) GetDiscussionComments(_ context.Context, discussionChatID int64, rootMsgID int, offsetID int, limit int) ([]domain.Message, error) {
+	err := r.took("GetDiscussionComments", discussionChatID, rootMsgID, offsetID, limit)
+	return result[[]domain.Message](r, "GetDiscussionComments", 0), err
+}
+func (r *recorder) SendDiscussionComment(_ context.Context, discussionChatID int64, rootMsgID int, replyToMsgID int, text string, entities []domain.MessageEntity) (domain.Message, error) {
+	err := r.took("SendDiscussionComment", discussionChatID, rootMsgID, replyToMsgID, text, entities)
+	return result[domain.Message](r, "SendDiscussionComment", 0), err
+}
 func (r *recorder) SharedMedia(_ context.Context, h domain.HistoryKey, filter domain.MediaFilter, offsetID int, limit int) (project.SharedMediaPage, error) {
 	err := r.took("SharedMedia", h, filter, offsetID, limit)
 	return result[project.SharedMediaPage](r, "SharedMedia", 0), err

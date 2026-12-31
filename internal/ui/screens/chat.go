@@ -542,6 +542,9 @@ func (m *ChatModel) SelectedMessageSpoilerRevealed() bool {
 func (m *ChatModel) ToggleSelectedSpoiler() (bool, bool) {
 	return m.msgList.ToggleSpoiler(m.msgList.SelectedMessageID())
 }
+func (m *ChatModel) SelectedMessageComments() (bool, int) {
+	return m.msgList.SelectedMessageComments()
+}
 
 // PeerUserID is the person on the other side of an open private chat, 0 for a
 // group, a channel or no chat. It is the chat-header entry point to a profile.

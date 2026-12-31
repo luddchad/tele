@@ -80,6 +80,7 @@ const (
 	ActionShowProfile  Action = "show_profile"
 	ActionShowChatInfo Action = "show_chat_info"
 	ActionSharedMedia  Action = "shared_media"
+	ActionOpenComments Action = "open_comments"
 	ActionOpenChat     Action = "open_chat"
 	ActionCopyUsername Action = "copy_username"
 )

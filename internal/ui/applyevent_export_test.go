@@ -336,6 +336,24 @@ func (o *testOwner) SharedMedia(_ context.Context, _ domain.HistoryKey, _ domain
 	return project.SharedMediaPage{}, nil
 }
 
+func (o *testOwner) GetDiscussion(_ context.Context, chatID int64, _ int, _ int) (domain.DiscussionThread, error) {
+	if o.cmdErr != nil {
+		return domain.DiscussionThread{}, o.cmdErr
+	}
+	return domain.DiscussionThread{DiscussionChatID: chatID + 1000, DiscussionTitle: "Comments", RootMsgID: 1}, nil
+}
+
+func (o *testOwner) GetDiscussionComments(_ context.Context, _ int64, _ int, _ int, _ int) ([]domain.Message, error) {
+	return nil, o.cmdErr
+}
+
+func (o *testOwner) SendDiscussionComment(_ context.Context, discussionChatID int64, _ int, replyTo int, text string, entities []domain.MessageEntity) (domain.Message, error) {
+	if o.cmdErr != nil {
+		return domain.Message{}, o.cmdErr
+	}
+	return domain.Message{ID: 999, ChatID: discussionChatID, Text: text, Entities: entities, ReplyToMsgID: replyTo, IsOut: true}, nil
+}
+
 // KnownUser answers from the dialog, like the real owner, so a chat in the
 // store is enough for a test to open a profile on. knownUsers overrides it for
 // a person the store holds no chat for.

@@ -544,6 +544,24 @@ func (a *Attachment) GetMessageDetails(ctx context.Context, chatID int64, msgID 
 	})
 }
 
+func (a *Attachment) GetDiscussion(ctx context.Context, chatID int64, msgID int, limit int) (domain.DiscussionThread, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (domain.DiscussionThread, error) {
+		return s.GetDiscussion(ctx, chatID, msgID, limit)
+	})
+}
+
+func (a *Attachment) GetDiscussionComments(ctx context.Context, discussionChatID int64, rootMsgID int, offsetID int, limit int) ([]domain.Message, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) ([]domain.Message, error) {
+		return s.GetDiscussionComments(ctx, discussionChatID, rootMsgID, offsetID, limit)
+	})
+}
+
+func (a *Attachment) SendDiscussionComment(ctx context.Context, discussionChatID int64, rootMsgID int, replyToMsgID int, text string, entities []domain.MessageEntity) (domain.Message, error) {
+	return call(a, ctx, func(ctx context.Context, s *seat) (domain.Message, error) {
+		return s.SendDiscussionComment(ctx, discussionChatID, rootMsgID, replyToMsgID, text, entities)
+	})
+}
+
 func (a *Attachment) KnownUser(ctx context.Context, userID int64) (domain.User, bool, error) {
 	type found struct {
 		user domain.User

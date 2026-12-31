@@ -158,6 +158,12 @@ func (ml *MessageList) msgHeight(msg domain.Message) int {
 		}
 		h += len(renderBotButtonLines(msg.Buttons, ml.measureBubble(msg).actualW))
 	}
+	if msg.CommentsEnabled {
+		if h > 0 {
+			h++ // divider row before comment pill
+		}
+		h++ // comment pill line
+	}
 
 	if h == 0 {
 		h = 1 // at least one content line for empty-text messages

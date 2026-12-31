@@ -123,6 +123,12 @@ type Surface interface {
 	GetChatInfo(ctx context.Context, chatID int64) (domain.ChatInfo, error)
 	// GetMessageDetails fetches who reacted to msgID and who read it.
 	GetMessageDetails(ctx context.Context, chatID int64, msgID int) (domain.MessageDetails, error)
+	// GetDiscussion resolves a channel post's comment thread and initial comments.
+	GetDiscussion(ctx context.Context, chatID int64, msgID int, limit int) (domain.DiscussionThread, error)
+	// GetDiscussionComments fetches older comments in a discussion thread.
+	GetDiscussionComments(ctx context.Context, discussionChatID int64, rootMsgID int, offsetID int, limit int) ([]domain.Message, error)
+	// SendDiscussionComment sends a comment into a channel post's discussion thread.
+	SendDiscussionComment(ctx context.Context, discussionChatID int64, rootMsgID int, replyToMsgID int, text string, entities []domain.MessageEntity) (domain.Message, error)
 	// KnownUser answers from what the owner already holds, without asking
 	// Telegram, and a profile opens on it. GetUser completes it.
 	//

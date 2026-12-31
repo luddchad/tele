@@ -108,6 +108,7 @@ var defaultLabels = map[Action]Label{
 	ActionShowProfile:  {Short: "profile", Long: "show the sender's profile"},
 	ActionShowChatInfo: {Short: "chat info", Long: "show group or channel info"},
 	ActionSharedMedia:  {Short: "media", Long: "browse shared photos, videos, files, links, and voice"},
+	ActionOpenComments: {Short: "comments", Long: "open channel post comment thread"},
 	ActionOpenChat:     {Short: "open chat", Long: "open the chat with this person"},
 	ActionCopyUsername: {Short: "copy @", Long: "copy the username to the clipboard"},
 }

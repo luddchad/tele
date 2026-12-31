@@ -341,6 +341,27 @@ func (o *ownerStub) SharedMedia(_ context.Context, h domain.HistoryKey, _ domain
 	return project.SharedMediaPage{}, nil
 }
 
+func (o *ownerStub) GetDiscussion(_ context.Context, chatID int64, _ int, _ int) (domain.DiscussionThread, error) {
+	o.calls = append(o.calls, cmdCall{name: "GetDiscussion", chatID: chatID})
+	if o.err != nil {
+		return domain.DiscussionThread{}, o.err
+	}
+	return domain.DiscussionThread{DiscussionChatID: chatID + 1000, DiscussionTitle: "Comments", RootMsgID: 1}, nil
+}
+
+func (o *ownerStub) GetDiscussionComments(_ context.Context, discussionChatID int64, _ int, _ int, _ int) ([]domain.Message, error) {
+	o.calls = append(o.calls, cmdCall{name: "GetDiscussionComments", chatID: discussionChatID})
+	return nil, o.err
+}
+
+func (o *ownerStub) SendDiscussionComment(_ context.Context, discussionChatID int64, _ int, replyTo int, text string, entities []domain.MessageEntity) (domain.Message, error) {
+	o.calls = append(o.calls, cmdCall{name: "SendDiscussionComment", chatID: discussionChatID})
+	if o.err != nil {
+		return domain.Message{}, o.err
+	}
+	return domain.Message{ID: 999, ChatID: discussionChatID, Text: text, Entities: entities, ReplyToMsgID: replyTo, IsOut: true}, nil
+}
+
 // KnownUser mirrors the real owner: it answers from the dialog when the test
 // has not seeded a user of its own, so a chat in the store is enough to open a
 // profile on.

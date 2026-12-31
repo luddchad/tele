@@ -1,6 +1,7 @@
 package components
 
 import (
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -83,6 +84,11 @@ type MessageDetailsRequest struct {
 	MsgID int
 }
 
+// OpenCommentsRequest is emitted when the user opens a channel post's comments.
+type OpenCommentsRequest struct {
+	MsgID int
+}
+
 // CopySelectionRequest is emitted when the user picks a copy from the menu of a
 // Visual mode selection.
 type CopySelectionRequest struct {
@@ -132,6 +138,8 @@ type ContextMenu struct {
 	hasSpoiler      bool
 	spoilerRevealed bool
 	showDetails     bool
+	commentsEnabled bool
+	commentCount    int
 }
 
 // NewContextMenu builds the chat message context menu. mediaKind is the kind of
@@ -188,6 +196,13 @@ func (cm *ContextMenu) SetDetails(show bool) {
 	cm.setItems(cm.mainMenu())
 }
 
+// SetComments adds a "Comments" action to the menu for channel posts.
+func (cm *ContextMenu) SetComments(enabled bool, count int) {
+	cm.commentsEnabled = enabled
+	cm.commentCount = count
+	cm.setItems(cm.mainMenu())
+}
+
 // mainMenu is the menu's first level, the one Esc returns to from the delete
 // choice.
 func (cm *ContextMenu) mainMenu() []menuItem {
@@ -209,6 +224,13 @@ func (cm *ContextMenu) mainMenu() []menuItem {
 	}
 	if cm.showDetails {
 		extras = append(extras, menuItem{label: "Reactions & seen by", action: keys.ActionMessageDetails})
+	}
+	if cm.commentsEnabled {
+		lbl := "Comments"
+		if cm.commentCount > 0 {
+			lbl = "Comments (" + strconv.Itoa(cm.commentCount) + ")"
+		}
+		extras = append(extras, menuItem{label: lbl, action: keys.ActionOpenComments})
 	}
 	if len(extras) > 0 {
 		insertAt := len(items) - 1
@@ -475,6 +497,9 @@ func (cm *ContextMenu) execute() (*ContextMenu, tea.Cmd) {
 	case keys.ActionMessageDetails:
 		msgID := cm.msgID
 		return nil, func() tea.Msg { return MessageDetailsRequest{MsgID: msgID} }
+	case keys.ActionOpenComments:
+		msgID := cm.msgID
+		return nil, func() tea.Msg { return OpenCommentsRequest{MsgID: msgID} }
 	case keys.ActionPlayVoice:
 		return nil, func() tea.Msg { return PlayVoiceRequest{} }
 	case keys.ActionShowProfile:

@@ -57,7 +57,10 @@ var surface = map[string]any{
 	"GetParticipants":  core.Surface.GetParticipants,
 	"GetEmojiKeywords": core.Surface.GetEmojiKeywords,
 	"GetChatInfo":       core.Surface.GetChatInfo,
-	"GetMessageDetails": core.Surface.GetMessageDetails,
+	"GetMessageDetails":     core.Surface.GetMessageDetails,
+	"GetDiscussion":         core.Surface.GetDiscussion,
+	"GetDiscussionComments": core.Surface.GetDiscussionComments,
+	"SendDiscussionComment": core.Surface.SendDiscussionComment,
 	"KnownUser":        core.Surface.KnownUser,
 	"GetUser":          core.Surface.GetUser,
 	"FetchMedia":       core.Surface.FetchMedia,
@@ -90,7 +93,7 @@ var (
 	Reads = set(
 		"Subscribe", "MoveWindow", "Unsubscribe", "LogOutPreview",
 		"SearchContacts", "Chats", "Topics", "Chat", "ResolveChat", "History", "HistoryAround", "SearchMessages", "SharedMedia", "PinnedMessages", "UnreadMentions",
-		"FolderFilters", "GetParticipants", "GetEmojiKeywords", "GetChatInfo", "GetMessageDetails", "KnownUser", "GetUser",
+		"FolderFilters", "GetParticipants", "GetEmojiKeywords", "GetChatInfo", "GetMessageDetails", "GetDiscussion", "GetDiscussionComments", "KnownUser", "GetUser",
 		"FetchMedia", "SaveMedia", "OpenMediaStream", "CloseMediaStream", "InvalidateMedia", "FetchAvatar", "InvalidateAvatar",
 		"AwaitSend",
 		"StickerSets", "StickerSetStickers", "RecentStickers", "FavedStickers", "FetchStickerDocument",
@@ -105,6 +108,7 @@ var (
 		"Send", "SendMedia", "RetryOutbox", "DiscardOutbox",
 		"SendSticker",
 		"SendInlineBotResult",
+		"SendDiscussionComment",
 	)
 )
 

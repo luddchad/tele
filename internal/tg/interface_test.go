@@ -114,6 +114,10 @@ func (m *mockClient) SearchMedia(_ context.Context, _ domain.Peer, _ int, _ doma
 	return internaltg.FoundMessages{}, nil
 }
 
+func (m *mockClient) GetDiscussion(_ context.Context, _ domain.Peer, _ int, _ int) (internaltg.DiscussionResult, error) {
+	return internaltg.DiscussionResult{}, nil
+}
+
 func (m *mockClient) GetUser(_ context.Context, _ internaltg.UserAddress) (internaltg.FullUser, error) {
 	return internaltg.FullUser{}, nil
 }

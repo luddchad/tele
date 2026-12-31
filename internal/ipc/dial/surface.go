@@ -256,6 +256,18 @@ func (a *Attachment) GetMessageDetails(ctx context.Context, chatID int64, msgID 
 	return ask[domain.MessageDetails](a, ctx, "GetMessageDetails", chatID, msgID)
 }
 
+func (a *Attachment) GetDiscussion(ctx context.Context, chatID int64, msgID int, limit int) (domain.DiscussionThread, error) {
+	return ask[domain.DiscussionThread](a, ctx, "GetDiscussion", chatID, msgID, limit)
+}
+
+func (a *Attachment) GetDiscussionComments(ctx context.Context, discussionChatID int64, rootMsgID int, offsetID int, limit int) ([]domain.Message, error) {
+	return ask[[]domain.Message](a, ctx, "GetDiscussionComments", discussionChatID, rootMsgID, offsetID, limit)
+}
+
+func (a *Attachment) SendDiscussionComment(ctx context.Context, discussionChatID int64, rootMsgID int, replyToMsgID int, text string, entities []domain.MessageEntity) (domain.Message, error) {
+	return ask[domain.Message](a, ctx, "SendDiscussionComment", discussionChatID, rootMsgID, replyToMsgID, text, entities)
+}
+
 func (a *Attachment) KnownUser(ctx context.Context, userID int64) (domain.User, bool, error) {
 	return ask2[domain.User, bool](a, ctx, "KnownUser", userID)
 }

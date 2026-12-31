@@ -139,6 +139,7 @@ func DefaultKeyMap() KeyMap {
 			"P":      ActionShowProfile,
 			"I":      ActionShowChatInfo,
 			"M":      ActionSharedMedia,
+			"C":      ActionOpenComments,
 			"v":      ActionOpenStickerPicker,
 		},
 		ContextComposer: {
@@ -158,6 +159,7 @@ func DefaultKeyMap() KeyMap {
 			"r":     ActionReply,
 			"t":     ActionReact,
 			"R":     ActionMessageDetails,
+			"C":     ActionOpenComments,
 			"e":     ActionEdit,
 			"f":     ActionForward,
 			"d":     ActionDelete,

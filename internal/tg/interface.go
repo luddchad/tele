@@ -45,6 +45,9 @@ type Client interface {
 	// GetReplies fetches a page of one forum topic's history older than
 	// offsetID, or the newest when offsetID is zero.
 	GetReplies(ctx context.Context, peer domain.Peer, topicID, offsetID, limit int) ([]domain.Message, error)
+	// GetDiscussion resolves a channel post's linked comment thread and
+	// fetches the newest page of comments.
+	GetDiscussion(ctx context.Context, peer domain.Peer, msgID int, limit int) (DiscussionResult, error)
 	// GetHistoryAround fetches up to limit messages around id, oldest first,
 	// in one topic of a forum when topicID is not zero (#348).
 	GetHistoryAround(ctx context.Context, peer domain.Peer, topicID, id, limit int) ([]domain.Message, error)
